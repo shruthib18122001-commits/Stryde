@@ -84,7 +84,11 @@ export default function HomeScreen() {
 
         {/* ── Hero Header with nature background ── */}
         <ImageBackground
-          source={require('@/assets/images/header-bg.png')}
+          source={
+            user?.gender === 'male'
+              ? require('@/assets/images/header-bg-blue.png')
+              : require('@/assets/images/header-bg.png')
+          }
           resizeMode="cover"
           style={st.heroBg}
           imageStyle={st.heroBgImage}
