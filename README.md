@@ -1,3 +1,3 @@
-# Baseline Frontend
+# Baseline App
 
 Starting the project 
