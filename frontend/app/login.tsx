@@ -4,10 +4,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { PrimaryButton } from '@/components/ui/PrimaryButton';
 import { CustomInput } from '@/components/ui/CustomInput';
+import { TopHeader } from '@/components/ui/TopHeader';
 import { Toast } from '@/components/ui/Toast';
 import { useAppTheme } from '@/hooks/use-app-theme';
-import { Ionicons } from '@expo/vector-icons';
-import { TouchableOpacity } from 'react-native-gesture-handler';
 import { useAuth } from '@/context/AuthContext';
 
 export default function LoginScreen() {
@@ -44,14 +43,12 @@ export default function LoginScreen() {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
+      <TopHeader />
       <KeyboardAvoidingView 
         style={styles.keyboardView} 
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-             <Ionicons name="arrow-back" size={24} color={theme.text} />
-          </TouchableOpacity>
           <Text style={[styles.title, { color: theme.primary }]}>Welcome back</Text>
           <Text style={[styles.subtitle, { color: theme.icon }]}>
             Log in to continue your journey
@@ -104,14 +101,8 @@ const styles = StyleSheet.create({
   },
   header: {
     paddingHorizontal: 24,
-    paddingTop: 20,
+    paddingTop: 8,
     marginBottom: 32,
-  },
-  backButton: {
-    marginBottom: 24,
-    width: 40,
-    height: 40,
-    justifyContent: 'center',
   },
   title: {
     fontSize: 32,

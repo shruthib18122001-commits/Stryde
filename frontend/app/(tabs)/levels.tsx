@@ -8,6 +8,7 @@ import {
   Animated,
   Easing,
   Dimensions,
+  ImageBackground,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -15,6 +16,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path } from 'react-native-svg';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import { useAuth } from '@/context/AuthContext';
+import { TopHeader } from '@/components/ui/TopHeader';
 
 const { width: SW } = Dimensions.get('window');
 
@@ -173,13 +175,24 @@ export default function LevelsScreen() {
   const currentIdx = getCurrentLevelIndex(userXP);
   const currentLevel = LEVELS[currentIdx];
 
+  const bgImageSource = user?.gender === 'male'
+    ? require('@/assets/images/header-bg-blue.png')
+    : require('@/assets/images/header-bg.png');
+
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
+    <View style={{ flex: 1, backgroundColor: '#0A0F0D' }}>
+      <ImageBackground source={bgImageSource} style={StyleSheet.absoluteFillObject} resizeMode="cover" />
+      <LinearGradient
+        colors={['rgba(20,30,22,0.2)', 'rgba(15,25,18,0.65)', 'rgba(10,20,15,0.92)']}
+        style={StyleSheet.absoluteFillObject}
+      />
+      <SafeAreaView style={{ flex: 1, backgroundColor: 'transparent' }}>
+      <TopHeader />
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20 }}>
 
         {/* Header */}
-        <View style={{ paddingTop: 24, marginBottom: 24 }}>
-          <Text style={[st.title, { color: theme.text }]}>Your Journey</Text>
+        <View style={{ paddingTop: 12, marginBottom: 24 }}>
+          <Text style={[st.title, { color: '#FFF' }]}>Your Journey</Text>
           <Text style={[st.sub, { color: theme.primary }]}>
             {userXP} XP · Level {currentLevel.id}
           </Text>
@@ -188,17 +201,17 @@ export default function LevelsScreen() {
         {/* Top progress */}
         {currentLevel.xpToNext != null && (
           <LinearGradient
-            colors={['#FFFFFF', theme.primary + '18']}
+            colors={['rgba(20,30,22,0.85)', 'rgba(15,25,18,0.85)']}
             start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-            style={[st.topCard, { borderColor: theme.primary + '30' }]}
+            style={[st.topCard, { borderColor: 'rgba(255,255,255,0.08)' }]}
           >
             <View style={st.topRow}>
-              <Text style={[st.topLabel, { color: theme.icon }]}>Progress to Level {currentLevel.id + 1}</Text>
+              <Text style={[st.topLabel, { color: 'rgba(255,255,255,0.7)' }]}>Progress to Level {currentLevel.id + 1}</Text>
               <Text style={[st.topVal, { color: theme.primary }]}>
                 {Math.max(0, userXP - currentLevel.xpRequired)} / {currentLevel.xpToNext} XP
               </Text>
             </View>
-            <View style={[st.trackBg, { backgroundColor: theme.primary + '15' }]}>
+            <View style={[st.trackBg, { backgroundColor: 'rgba(255,255,255,0.1)' }]}>
               <LinearGradient
                 colors={[theme.primary + 'AA', theme.primary]}
                 start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
@@ -228,25 +241,25 @@ export default function LevelsScreen() {
                 {/* Card */}
                 <LinearGradient
                   colors={
-                    current ? ['#FFFFFF', theme.primary + '22']
-                    : done  ? ['#FFFFFF', theme.primary + '18']
-                    :         ['#FFFFFF', theme.primary + '0C']
+                    current ? ['rgba(20,30,22,0.9)', 'rgba(15,25,18,0.9)']
+                    : done  ? ['rgba(20,30,22,0.8)', 'rgba(15,25,18,0.8)']
+                    :         ['rgba(15,20,16,0.7)', 'rgba(10,15,12,0.7)']
                   }
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 1 }}
                   style={[st.card, {
-                    borderColor: current ? theme.primary + '50' : done ? theme.primary + '30' : theme.border,
+                    borderColor: current ? theme.primary + '50' : done ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.06)',
                     ...shadow,
                   }]}
                 >
                   <Text style={[st.levelTag, { color: theme.primary }]}>LEVEL {level.id}</Text>
-                  <Text style={[st.levelName, { color: locked ? theme.icon : theme.text }]}>
+                  <Text style={[st.levelName, { color: locked ? 'rgba(255,255,255,0.3)' : '#FFF' }]}>
                     {level.name}
                   </Text>
 
                   {current && level.xpToNext && (
                     <View style={{ marginTop: 8, gap: 6 }}>
-                      <View style={[st.inTrack, { backgroundColor: theme.primary + '15' }]}>
+                      <View style={[st.inTrack, { backgroundColor: 'rgba(255,255,255,0.1)' }]}>
                         <View style={[st.inFill, {
                           backgroundColor: theme.primary,
                           width: `${Math.max(2, Math.min(((userXP - level.xpRequired) / level.xpToNext) * 100, 100))}%` as any,
@@ -254,7 +267,7 @@ export default function LevelsScreen() {
                       </View>
                       <Text style={{ fontSize: 14, fontWeight: '700', color: theme.primary }}>
                         {userXP - level.xpRequired}
-                        <Text style={{ color: theme.icon }}> / {level.xpRequired + level.xpToNext}</Text>
+                        <Text style={{ color: 'rgba(255,255,255,0.5)' }}> / {level.xpRequired + level.xpToNext}</Text>
                       </Text>
                     </View>
                   )}
@@ -267,7 +280,7 @@ export default function LevelsScreen() {
                   )}
 
                   {locked && (
-                    <Text style={{ fontSize: 14, color: theme.icon, fontWeight: '600', marginTop: 6 }}>
+                    <Text style={{ fontSize: 14, color: 'rgba(255,255,255,0.4)', fontWeight: '600', marginTop: 6 }}>
                       {level.xpRequired.toLocaleString()} XP
                     </Text>
                   )}
@@ -296,7 +309,8 @@ export default function LevelsScreen() {
 
         <View style={{ height: 48 }} />
       </ScrollView>
-    </SafeAreaView>
+      </SafeAreaView>
+    </View>
   );
 }
 

@@ -144,6 +144,94 @@ app.post('/api/auth/onboarding', async (req: Request, res: Response): Promise<an
   }
 });
 
+// Simulating an AI Agent State Machine
+function generateCoachResponse(userMsg: string, history: any[]): { text: string; quickReplies: string[] } {
+  const lowerMsg = userMsg.toLowerCase();
+
+  // Scenario 1: User says they are tired
+  if (lowerMsg.includes('tired') || lowerMsg.includes('exhausted')) {
+    return {
+      text: "I hear you. Consistency is about showing up, even when it's hard, but we don't want you to burn out. Let's look at your non-negotiables for today. What's the ONE thing you absolutely must get done?",
+      quickReplies: ["Just my baseline habit", "Reschedule the rest", "Give me a micro-task"],
+    };
+  }
+
+  // Scenario 2: Rescheduling or moving tasks
+  if (lowerMsg.includes('reschedule') || lowerMsg.includes('skip') || lowerMsg.includes('tomorrow')) {
+    return {
+      text: "No problem. Flexibility is key to long-term success. I'll automatically roll today's uncompleted optional tasks over to tomorrow's schedule. Do you want to review tomorrow's plan now?",
+      quickReplies: ["Yes, let's plan tomorrow", "No, I'm done for today"],
+    };
+  }
+
+  // Scenario 3: Planning tomorrow / rollover
+  if (lowerMsg.includes('plan tomorrow') || lowerMsg.includes('next day')) {
+    return {
+      text: "Great! Looking at yesterday's data, you postponed 'Reading' and 'Meditation'. Should we add those as non-negotiables for tomorrow, or keep them as bonus tasks?",
+      quickReplies: ["Make them non-negotiable", "Keep them as bonus", "Drop them"],
+    };
+  }
+
+  // Scenario 4: Negotiables vs Non-Negotiables
+  if (lowerMsg.includes('negotiable') || lowerMsg.includes('plan') || lowerMsg.includes('schedule')) {
+    return {
+      text: "To build a rock-solid schedule, we need to separate your 'Non-Negotiables' (must-do's) from your 'Negotiables' (nice-to-do's). Tell me, what are 2 things you absolutely cannot skip today?",
+      quickReplies: ["Work out & Code", "Read & Meditate"],
+    };
+  }
+
+  // Scenario 5: Just baseline habit
+  if (lowerMsg.includes('baseline habit') || lowerMsg.includes('micro')) {
+    return {
+      text: "Perfect. 5 minutes of your core habit is all it takes to keep the streak alive and protect your Baseline identity. Go do it now—I'll be here to track your XP when you're done! 🚀",
+      quickReplies: ["Done!", "I need a timer"],
+    };
+  }
+
+  // Fallback Catch-all
+  return {
+    text: "That's an interesting approach! As your coach, my goal is to ensure you hit your non-negotiables while keeping your schedule balanced. Do you want to review your priorities for today, or do you have a specific task giving you friction?",
+    quickReplies: ["Review priorities", "I'm tired", "Plan tomorrow"],
+  };
+}
+
+// AI Coach Chat Endpoint
+app.post('/api/coach/chat', async (req: Request, res: Response): Promise<any> => {
+  const { message, history, userId } = req.body;
+  console.log(`[COACH CHAT] Incoming message from user ${userId}: "${message}"`);
+
+  if (!message) {
+    return res.status(400).json({ error: 'Message text is required' });
+  }
+
+  try {
+    // 1. In a production app with a real LLM, we would pass `history` and `message` to OpenAI/Gemini here.
+    //    e.g. const aiResponse = await openai.chat.completions.create({ messages: [...] });
+
+    // 2. Here, we use our Simulated Agent Logic
+    // We add an artificial delay to simulate "typing" or "thinking" time for a realistic feel.
+    await new Promise(resolve => setTimeout(resolve, 1500));
+
+    const responseData = generateCoachResponse(message, history || []);
+
+    const aiMessage = {
+      id: 'ai_' + Date.now(),
+      role: 'ai',
+      text: responseData.text,
+      timestamp: new Date().toISOString()
+    };
+
+    res.status(200).json({
+      message: aiMessage,
+      quickReplies: responseData.quickReplies
+    });
+
+  } catch (err) {
+    console.error('Error handling AI chat:', err);
+    res.status(500).json({ error: 'Failed to generate coaching response.' });
+  }
+});
+
 app.listen(port, () => {
   console.log(`🚀 Backed up by SQLite DB running at http://localhost:${port}`);
 });

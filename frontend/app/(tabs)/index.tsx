@@ -6,13 +6,13 @@ import {
   ScrollView,
   TouchableOpacity,
   Platform,
+  Image,
   ImageBackground,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
-import { useAppTheme } from '@/hooks/use-app-theme';
 import { useAuth } from '@/context/AuthContext';
+import { LinearGradient } from 'expo-linear-gradient';
 
 function getGreeting() {
   const h = new Date().getHours();
@@ -23,319 +23,451 @@ function getGreeting() {
 
 function getFormattedDate() {
   return new Date().toLocaleDateString('en-US', {
-    weekday: 'long', month: 'long', day: 'numeric', year: 'numeric',
+    weekday: 'long', month: 'long', day: 'numeric',
   });
 }
 
-const LEVELS = [
-  { id: 1, name: 'Foundation',     xpRequired: 0,    xpToNext: 500  },
-  { id: 2, name: 'Focus Warrior',  xpRequired: 500,  xpToNext: 1000 },
-  { id: 3, name: 'Focus Master',   xpRequired: 1500, xpToNext: 1500 },
-  { id: 4, name: 'Elite Performer', xpRequired: 3000, xpToNext: 2000 },
-];
-
-function getLevelInfo(xp: number) {
-  let lvl = LEVELS[0];
-  for (const l of LEVELS) { if (xp >= l.xpRequired) lvl = l; else break; }
-  const progress = lvl.xpToNext ? (xp - lvl.xpRequired) / lvl.xpToNext : 1;
-  const remaining = lvl.xpToNext ? (lvl.xpRequired + lvl.xpToNext) - xp : 0;
-  return { ...lvl, progress: Math.min(progress, 1), remaining, totalForLevel: lvl.xpToNext ?? 0, xpInLevel: xp - lvl.xpRequired };
-}
-
-const HABIT_META: Record<string, { icon: keyof typeof Ionicons.glyphMap; label: string; duration: string }> = {
-  reading:    { icon: 'book-outline',          label: 'Read for 30 minutes',    duration: '30 mins' },
-  exercise:   { icon: 'barbell-outline',        label: 'Complete a workout',     duration: '45 mins' },
-  meditation: { icon: 'leaf-outline',           label: 'Morning meditation',     duration: '5 mins'  },
-  coding:     { icon: 'code-slash-outline',     label: 'Code something new',     duration: '60 mins' },
-  creative:   { icon: 'color-palette-outline',  label: 'Creative practice',      duration: '30 mins' },
-  social:     { icon: 'people-outline',         label: 'Connect with someone',   duration: '20 mins' },
+const HABIT_META: Record<string, { icon: keyof typeof Ionicons.glyphMap; label: string; duration: string; maxDots: number }> = {
+  reading:    { icon: 'book-outline',          label: 'Read for 20 mins',       duration: '20 mins', maxDots: 3 },
+  exercise:   { icon: 'barbell-outline',        label: 'Complete a workout',     duration: '45 mins', maxDots: 2 },
+  meditation: { icon: 'leaf-outline',           label: 'Morning meditation',     duration: '5 mins',  maxDots: 1 },
+  coding:     { icon: 'hardware-chip-outline',  label: 'Code something new',     duration: '60 mins', maxDots: 4 },
+  creative:   { icon: 'color-palette-outline',  label: 'Creative practice',      duration: '30 mins', maxDots: 3 },
+  social:     { icon: 'people-outline',         label: 'Connect with someone',   duration: '20 mins', maxDots: 1 },
 };
 
-const AMBER = '#9B6B00';
-const AMBER_BG = '#E8B84C';
-const AMBER_DARK = '#C68B2C';
-
-const shadow = Platform.select({
-  ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.08, shadowRadius: 8 },
-  android: { elevation: 3 },
-  web: { boxShadow: '0 2px 12px rgba(0,0,0,0.08)' } as any,
-});
-
 export default function HomeScreen() {
-  const theme = useAppTheme();
   const { user } = useAuth();
 
   const firstName = user?.name?.split(' ')[0] ?? 'there';
   const habits = user?.habits ?? [];
   const [completed, setCompleted] = useState<Record<string, boolean>>({});
+  
   const toggle = (id: string) => setCompleted(prev => ({ ...prev, [id]: !prev[id] }));
-
-  // Placeholder data — will be wired to backend later
-  const streak = 0;
-  const userXP = 0;
-  const level = getLevelInfo(userXP);
   const completedCount = Object.values(completed).filter(Boolean).length;
+  const allComplete = habits.length > 0 && completedCount === habits.length;
 
-  const nextLevel = LEVELS.find(l => l.xpRequired > userXP);
+  const bgImageSource = user?.gender === 'male'
+    ? require('@/assets/images/header-bg-blue.png')
+    : require('@/assets/images/header-bg.png');
+
+  const avatarSource = user?.gender === 'male' 
+    ? require('@/assets/images/avatar-male.png') 
+    : require('@/assets/images/avatar-female.png');
+
+  // Dots rendering for Quest cards
+  const renderDots = (maxDots: number) => {
+    return (
+      <View style={{ flexDirection: 'row', gap: 4, marginLeft: 16 }}>
+        {Array.from({ length: 4 }).map((_, i) => (
+          <View 
+            key={i} 
+            style={[
+              st.dot, 
+              { backgroundColor: i < maxDots ? '#FDE047' : 'rgba(255,255,255,0.2)' }
+            ]} 
+          />
+        ))}
+      </View>
+    );
+  };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20 }}>
+    <View style={{ flex: 1, backgroundColor: '#0A0F0D' }}>
+      <ImageBackground source={bgImageSource} style={StyleSheet.absoluteFillObject} resizeMode="cover" />
+      <LinearGradient
+        colors={['rgba(20,30,22,0.2)', 'rgba(15,25,18,0.65)', 'rgba(10,20,15,0.92)']}
+        style={StyleSheet.absoluteFillObject}
+      />
+      {/* Sparkles & Glow */}
+      <View style={[StyleSheet.absoluteFillObject, { overflow: 'hidden' }]} pointerEvents="none">
+        <View style={{ position: 'absolute', top: 120, left: '50%', marginLeft: -100, width: 200, height: 200, borderRadius: 100, backgroundColor: '#FDE047', opacity: 0.15 }} />
+        <Text style={{ position: 'absolute', top: 220, left: '15%', fontSize: 18, opacity: 0.6, color: '#FDE047' }}>✨</Text>
+        <Text style={{ position: 'absolute', top: 110, right: '20%', fontSize: 16, opacity: 0.4, color: '#FDE047' }}>✨</Text>
+        <Text style={{ position: 'absolute', top: 350, right: '8%', fontSize: 20, opacity: 0.8, color: '#FDE047' }}>✨</Text>
+        <Text style={{ position: 'absolute', top: 460, left: '5%', fontSize: 14, opacity: 0.5, color: '#FDE047' }}>✨</Text>
+        <View style={{ position: 'absolute', top: 180, right: '12%', width: 2, height: 2, borderRadius: 1, backgroundColor: '#FFF', opacity: 0.8 }} />
+        <View style={{ position: 'absolute', top: 310, left: '25%', width: 3, height: 3, borderRadius: 1.5, backgroundColor: '#FEF08A', opacity: 0.9 }} />
+      </View>
+      <SafeAreaView edges={['top']} style={{ flex: 1 }}>
+        <ScrollView showsVerticalScrollIndicator={false} bounces={true}>
 
-        {/* ── Hero Header with nature background ── */}
-        <ImageBackground
-          source={
-            user?.gender === 'male'
-              ? require('@/assets/images/header-bg-blue.png')
-              : require('@/assets/images/header-bg.png')
-          }
-          resizeMode="cover"
-          style={st.heroBg}
-          imageStyle={st.heroBgImage}
-        >
-          <Text style={[st.greeting, { color: theme.text }]}>
-            {getGreeting()}, {firstName}
-          </Text>
-          <Text style={[st.date, { color: theme.icon }]}>{getFormattedDate()}</Text>
-          <Text style={[st.levelTitle, { color: theme.icon }]}>— {level.name}</Text>
+          {/* ── Greeting Top Left ── */}
+          <View style={st.topLine}>
+            <Text style={st.greeting}>
+              {getGreeting()}, {firstName}
+            </Text>
+            <Text style={st.date}>{getFormattedDate()}</Text>
+          </View>
 
-          {/* ── Badge pills — centered, full-width ── */}
-          <View style={st.badgeRow}>
-            <View style={[st.pill, { backgroundColor: AMBER_BG, flex: 1 }]}>
-              <Text style={{ fontSize: 16 }}>🔥</Text>
-              <Text style={[st.pillText, { color: '#FFF' }]}>{streak} day streak</Text>
-            </View>
-            <View style={[st.pill, { backgroundColor: theme.primary + '35', flex: 1 }]}>
-              <Ionicons name="shield-outline" size={16} color={theme.primary} />
-              <View>
-                <Text style={[st.pillSmall, { color: theme.primary }]}>LEVEL {level.id}</Text>
-                <Text style={[st.pillText, { color: theme.primary }]}>{level.name}</Text>
+          {/* ── Centered Hero Avatar ── */}
+          <View style={st.heroCenterBlock}>
+            <View style={st.avatarWrapper}>
+              {/* Golden Ring */}
+              <View style={st.avatarRing}>
+                <Image source={avatarSource} style={st.avatarImg} />
+              </View>
+              {/* Level Badge Overlapping */}
+              <View style={st.heroBadgeFloat}>
+                <LinearGradient
+                  colors={['#D97706', '#B45309']}
+                  style={st.heroBadgeGradient}
+                >
+                  <Text style={st.heroBadgeText}>LV 3</Text>
+                </LinearGradient>
               </View>
             </View>
+            <Text style={st.heroName}>{firstName}</Text>
           </View>
-        </ImageBackground>
 
-        {/* ── XP Progress ── */}
-        <View style={st.xpSection}>
-          <View style={st.xpRow}>
-            <Text style={[st.xpLeft, { color: theme.text }]}>
-              Level {level.id}
-              <Text style={{ color: theme.icon, fontWeight: '500' }}>  {level.xpInLevel} / {level.totalForLevel} XP</Text>
-            </Text>
-            <Text style={[st.xpRight, { color: theme.text }]}>{level.remaining} to next</Text>
-          </View>
-          <View style={[st.xpTrack, { backgroundColor: theme.primary + '18' }]}>
-            <LinearGradient
-              colors={[theme.primary + 'BB', theme.primary]}
-              start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
-              style={[st.xpFill, {
-                width: `${Math.max(2, level.progress * 100)}%` as any,
-              }]}
-            />
-          </View>
-        </View>
-
-        {/* ── Today's Mission header ── */}
-        <View style={st.sectionRow}>
-          <Text style={[st.sectionTitle, { color: theme.text }]}>Today's Mission</Text>
-          {habits.length > 0 && (
-            <Text style={[st.sectionCount, { color: theme.icon }]}>
-              {completedCount} of {habits.length}
-            </Text>
-          )}
-        </View>
-
-        {/* ── XP Nudge card ── */}
-        {nextLevel && (
-          <View style={[st.nudgeCard, { backgroundColor: '#FFFFFF', borderColor: theme.border, ...shadow }]}>
-            <View style={[st.nudgeIcon, { backgroundColor: AMBER_DARK }]}>
-              <Ionicons name="person-outline" size={22} color="#FFF" />
-            </View>
-            <View style={st.nudgeBody}>
-              <Text style={[st.nudgeTitle, { color: theme.text }]}>
-                {level.remaining} XP until {nextLevel.name}
-              </Text>
-              <Text style={[st.nudgeSub, { color: theme.icon }]}>Keep up the momentum!</Text>
-              <View style={st.nudgeMeta}>
-                <View style={st.nudgeMetaItem}>
-                  <View style={[st.nudgeDot, { backgroundColor: theme.primary }]} />
-                  <Text style={[st.nudgeMetaText, { color: theme.primary }]}>Protects streak</Text>
+          {/* ── Daily Energy HUD Glass Card ── */}
+          <View style={st.hudWrapper}>
+            <View style={st.glassCard}>
+              <View style={st.energyRowTop}>
+                {/* 2x2 Layout: Icon on left, Title/Stats and Badge/Streak on right */}
+                <View style={st.energyLightningBox}>
+                  <Text style={st.energyIcon}>⚡️</Text>
                 </View>
-              </View>
-            </View>
-            <TouchableOpacity style={[st.viewBtn, { borderColor: theme.border }]}>
-              <Text style={[st.viewBtnText, { color: theme.text }]}>View</Text>
-            </TouchableOpacity>
-          </View>
-        )}
 
-        {/* ── Habit mission rows ── */}
-        {habits.length === 0 ? (
-          <View style={[st.emptyCard, { borderColor: theme.border }]}>
-            <Text style={{ fontSize: 36, marginBottom: 8 }}>🌱</Text>
-            <Text style={[st.emptyTitle, { color: theme.text }]}>No missions yet</Text>
-            <Text style={[st.emptySub, { color: theme.icon }]}>
-              Habits you selected during onboarding will appear here as daily missions.
-            </Text>
-          </View>
-        ) : (
-          habits.map((habitId) => {
-            const meta = HABIT_META[habitId];
-            if (!meta) return null;
-            const done = !!completed[habitId];
-
-            return (
-              <TouchableOpacity
-                key={habitId}
-                activeOpacity={0.7}
-                onPress={() => toggle(habitId)}
-                style={[st.missionRow, {
-                  backgroundColor: done ? theme.primary + '0D' : '#FFFFFF',
-                  borderColor: done ? theme.primary + '40' : theme.border,
-                  ...shadow,
-                }]}
-              >
-                <View style={st.missionLeft}>
-                  {done ? (
-                    <View style={[st.missionCheck, { backgroundColor: theme.primary }]}>
-                      <Ionicons name="checkmark" size={14} color="#FFF" />
-                    </View>
-                  ) : (
-                    <View style={[st.missionCircle, { borderColor: theme.border }]} />
-                  )}
-                  <View style={{ flex: 1 }}>
-                    <Text style={[st.missionLabel, {
-                      color: done ? theme.primary : theme.text,
-                      textDecorationLine: done ? 'line-through' : 'none',
-                    }]}>
-                      {meta.label}
+                <View style={{ flex: 1, marginLeft: 16 }}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <Text style={st.energyTitle}>Daily Energy</Text>
+                    <LinearGradient
+                      colors={['#22C55E', '#16A34A']}
+                      style={st.microBadge}
+                    >
+                      <Text style={st.microBadgeText}>LV 3</Text>
+                    </LinearGradient>
+                  </View>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
+                    <Text style={st.energyStats}>
+                      {completedCount * 150} / {habits.length * 150} XP
                     </Text>
-                    <View style={st.missionMeta}>
-                      <Ionicons name="time-outline" size={12} color={theme.icon} />
-                      <Text style={[st.missionMetaText, { color: theme.icon }]}>{meta.duration}</Text>
-                      <Ionicons name="radio-button-on-outline" size={12} color={theme.icon} style={{ marginLeft: 8 }} />
-                      <Text style={[st.missionMetaText, { color: theme.icon }]}>Tap to complete</Text>
-                    </View>
+                    <Text style={st.streakText}>🔥 2-Day Streak</Text>
                   </View>
                 </View>
-              </TouchableOpacity>
-            );
-          })
-        )}
+              </View>
 
-        {/* ── AI Coach card ── */}
-        <View style={[st.coachCard, { backgroundColor: AMBER }]}>
-          <View style={st.coachTop}>
-            <View style={[st.coachIcon, { backgroundColor: 'rgba(255,255,255,0.25)' }]}>
-              <Ionicons name="trending-up" size={22} color="#FFF" />
-            </View>
-            <View style={st.coachBody}>
-              <Text style={st.coachTitle}>AI PERFORMANCE COACH</Text>
-              <Text style={st.coachText}>
-                Complete your first habit to unlock personalised insights. Research shows 21 days creates lasting change.
+              {/* Glowing Progress Track */}
+              <View style={st.barTrackBg}>
+                <LinearGradient
+                  colors={['#FDE047', '#EAB308']}
+                  start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
+                  style={[st.barTrackFill, { 
+                    width: `${habits.length ? (completedCount / habits.length) * 100 : 0}%` 
+                  }]}
+                />
+              </View>
+
+              <Text style={st.earnedText}>
+                <Text style={{ color: '#FCD34D', fontWeight: '900' }}>+{completedCount * 150} XP </Text>
+                <Text style={{ color: '#FFF' }}>today</Text>
               </Text>
             </View>
-            <TouchableOpacity>
-              <Ionicons name="ellipsis-horizontal" size={20} color="rgba(255,255,255,0.7)" />
-            </TouchableOpacity>
           </View>
-        </View>
 
-        <View style={{ height: 48 }} />
-      </ScrollView>
-    </SafeAreaView>
+          {/* ── Active Quests ── */}
+          <View style={st.questsWrapper}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16 }}>
+              <Text style={[st.sectionTitle, { marginBottom: 0 }]}>Active Quests</Text>
+              <Text style={{ fontSize: 14, marginLeft: 8, opacity: 0.9 }}>✨</Text>
+            </View>
+
+            {habits.length === 0 ? (
+              <View style={[st.glassCard, { alignItems: 'center', padding: 32 }]}>
+                <Ionicons name="compass-outline" size={48} color="rgba(255,255,255,0.3)" />
+                <Text style={[st.sectionTitle, { marginTop: 16, fontSize: 18 }]}>No Quests</Text>
+                <Text style={{ color: 'rgba(255,255,255,0.6)', textAlign: 'center', marginTop: 8 }}>
+                  You haven't equipped any baseline habits yet.
+                </Text>
+              </View>
+            ) : (
+              habits.map((habitId) => {
+                const meta = HABIT_META[habitId];
+                if (!meta) return null;
+                const done = !!completed[habitId];
+
+                return (
+                  <TouchableOpacity
+                    key={habitId}
+                    activeOpacity={0.8}
+                    onPress={() => toggle(habitId)}
+                    style={[
+                      st.questRow,
+                      { opacity: done ? 0.6 : 1 }
+                    ]}
+                  >
+                    {/* Dark Tinted Icon Box */}
+                    <LinearGradient
+                      colors={['#3F523C', '#2A3628']}
+                      style={st.questIconBox}
+                    >
+                      <Ionicons name={meta.icon} size={22} color="#86EFAC" />
+                    </LinearGradient>
+                    
+                    {/* Text Details & Progression Dots */}
+                    <View style={st.questTextGroup}>
+                      <Text style={[st.questLabel, {
+                        textDecorationLine: done ? 'line-through' : 'none',
+                      }]}>
+                        {meta.label}
+                      </Text>
+                      <View style={st.questMetaRow}>
+                        <Ionicons name="time-outline" size={12} color="rgba(255,255,255,0.5)" />
+                        <Text style={st.questDuration}>{meta.duration}</Text>
+                        {!done && renderDots(meta.maxDots)}
+                      </View>
+                    </View>
+
+                    {/* Reward & Chevron Action */}
+                    <View style={st.actionGroup}>
+                      <Text style={st.questRewardText}>+150 XP</Text>
+                      <LinearGradient
+                        colors={done ? ['#374151', '#1F2937'] : ['#65A30D', '#4D7C0F']}
+                        style={st.chevronPill}
+                      >
+                        <Ionicons name="chevron-forward" size={16} color={done ? "rgba(255,255,255,0.4)" : "#D9F99D"} />
+                      </LinearGradient>
+                    </View>
+
+                  </TouchableOpacity>
+                );
+              })
+            )}
+
+            {allComplete && (
+              <View style={[st.glassCard, { marginTop: 8, alignItems: 'center', borderColor: '#FDE047', backgroundColor: 'rgba(100, 70, 0, 0.4)' }]}>
+                <Text style={{ fontSize: 36, marginBottom: 12 }}>🏆</Text>
+                <Text style={{ color: '#FDE047', fontSize: 20, fontWeight: '900', letterSpacing: 0.5, marginBottom: 6 }}>Quest Master!</Text>
+                <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 15, fontWeight: '600' }}>Hurray, you are set for the day!</Text>
+              </View>
+            )}
+
+            <View style={{ height: 80 }} />
+          </View>
+
+        </ScrollView>
+      </SafeAreaView>
+    </View>
   );
 }
 
 const st = StyleSheet.create({
-  heroBg: {
-    marginHorizontal: -20, paddingHorizontal: 24,
-    paddingTop: 28, paddingBottom: 24, marginBottom: 20,
-    overflow: 'hidden',
+  // Top Line Log
+  topLine: {
+    paddingHorizontal: 24,
+    paddingTop: 10,
   },
-  heroBgImage: {
-    borderBottomLeftRadius: 28, borderBottomRightRadius: 28,
-    opacity: 0.6,
+  greeting: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#FFF',
+    letterSpacing: -0.5,
   },
-  greeting: { fontSize: 26, fontWeight: '800', marginBottom: 6, textAlign: 'center' },
-  date: { fontSize: 14, fontWeight: '500', marginBottom: 3, textAlign: 'center' },
-  levelTitle: { fontSize: 14, fontWeight: '500', fontStyle: 'italic', textAlign: 'center', marginBottom: 18 },
-
-  // Badge pills
-  badgeRow: { flexDirection: 'row', gap: 10 },
-  pill: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-    paddingHorizontal: 16, paddingVertical: 14, borderRadius: 18,
+  date: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: 'rgba(255,255,255,0.7)',
+    marginTop: 2,
   },
-  pillText: { fontSize: 15, fontWeight: '800' },
-  pillSmall: { fontSize: 9, fontWeight: '800', letterSpacing: 0.8 },
 
-  // XP Progress
-  xpSection: { marginBottom: 28 },
-  xpRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 10 },
-  xpLeft: { fontSize: 14, fontWeight: '700' },
-  xpRight: { fontSize: 15, fontWeight: '800' },
-  xpTrack: { height: 10, borderRadius: 5, overflow: 'hidden' },
-  xpFill: { height: '100%', borderRadius: 5 },
-
-  // Section
-  sectionRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 },
-  sectionTitle: { fontSize: 20, fontWeight: '800' },
-  sectionCount: { fontSize: 14, fontWeight: '600' },
-
-  // Nudge card
-  nudgeCard: {
-    flexDirection: 'row', alignItems: 'center', gap: 12,
-    padding: 16, borderRadius: 16, borderWidth: 1,
-    marginBottom: 14,
+  // Centered Hero
+  heroCenterBlock: {
+    alignItems: 'center',
+    marginTop: 20,
+    marginBottom: 30,
   },
-  nudgeIcon: {
-    width: 44, height: 44, borderRadius: 22,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  nudgeBody: { flex: 1, gap: 3 },
-  nudgeTitle: { fontSize: 14, fontWeight: '700' },
-  nudgeSub: { fontSize: 12, fontWeight: '500' },
-  nudgeMeta: { flexDirection: 'row', marginTop: 4, gap: 6 },
-  nudgeMetaItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  nudgeDot: { width: 6, height: 6, borderRadius: 3 },
-  nudgeMetaText: { fontSize: 12, fontWeight: '600' },
-  viewBtn: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 10, borderWidth: 1 },
-  viewBtnText: { fontSize: 13, fontWeight: '600' },
-
-  // Mission rows
-  missionRow: {
-    flexDirection: 'row', alignItems: 'center',
-    padding: 16, borderRadius: 14, borderWidth: 1,
+  avatarWrapper: {
+    position: 'relative',
+    alignItems: 'center',
     marginBottom: 10,
   },
-  missionLeft: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 },
-  missionCircle: { width: 22, height: 22, borderRadius: 11, borderWidth: 2 },
-  missionCheck: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
-  missionLabel: { fontSize: 15, fontWeight: '600', marginBottom: 4 },
-  missionMeta: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  missionMetaText: { fontSize: 12, fontWeight: '500' },
-
-  // Empty state
-  emptyCard: {
-    alignItems: 'center', padding: 36, borderRadius: 18,
-    borderWidth: 1, borderStyle: 'dashed', marginBottom: 14, gap: 6,
+  avatarRing: {
+    width: 86,
+    height: 86,
+    borderRadius: 43,
+    borderWidth: 2,
+    borderColor: '#FDE047',
+    overflow: 'hidden',
+    shadowColor: '#FDE047', shadowOpacity: 0.5, shadowRadius: 10, shadowOffset: { width: 0, height: 0 },
   },
-  emptyTitle: { fontSize: 16, fontWeight: '700' },
-  emptySub: { fontSize: 13, textAlign: 'center', lineHeight: 20 },
-
-  // AI Coach
-  coachCard: {
-    borderRadius: 18, padding: 18, marginTop: 10,
-    ...Platform.select({
-      ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.15, shadowRadius: 10 },
-      android: { elevation: 5 },
-      web: { boxShadow: '0 3px 16px rgba(0,0,0,0.12)' } as any,
-    }),
+  avatarImg: {
+    width: '100%',
+    height: '100%',
   },
-  coachTop: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
-  coachIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  coachBody: { flex: 1 },
-  coachTitle: { fontSize: 11, fontWeight: '800', color: 'rgba(255,255,255,0.7)', letterSpacing: 1, marginBottom: 6 },
-  coachText: { fontSize: 13, color: '#FFF', lineHeight: 19, fontWeight: '500' },
+  heroBadgeFloat: {
+    position: 'absolute',
+    bottom: -8,
+  },
+  heroBadgeGradient: {
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 4,
+    borderWidth: 1.5,
+    borderColor: '#FDE047',
+    backgroundColor: '#000',
+  },
+  heroBadgeText: {
+    color: '#FFF',
+    fontSize: 12,
+    fontWeight: '900',
+    letterSpacing: 0.5,
+  },
+  heroName: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#FFF',
+    letterSpacing: 0.5,
+  },
+
+  // Glassmorphic Base
+  glassCard: {
+    backgroundColor: 'rgba(15, 22, 18, 0.55)', // Deep dark glassy look
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderRadius: 24,
+    padding: 16,
+    shadowColor: '#000', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.5, shadowRadius: 16,
+  },
+
+  // Daily Energy HUD
+  hudWrapper: {
+    paddingHorizontal: 20,
+  },
+  energyRowTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  energyLightningBox: {
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#FDE047', shadowOpacity: 0.6, shadowRadius: 8, shadowOffset: {width: 0, height: 0},
+  },
+  energyIcon: {
+    fontSize: 34,
+    textShadowColor: 'rgba(253, 224, 71, 0.8)',
+    textShadowOffset: { width: 0, height: 0 },
+    textShadowRadius: 12,
+  },
+  energyTitle: {
+    color: '#FFF',
+    fontSize: 17,
+    fontWeight: '800',
+    letterSpacing: 0.3,
+  },
+  energyStats: {
+    color: '#E5E7EB',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  microBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 2,
+    borderRadius: 12,
+  },
+  microBadgeText: {
+    color: '#FFF',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  streakText: {
+    color: '#FDE047',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  barTrackBg: {
+    height: 10,
+    backgroundColor: '#1B211C',
+    borderRadius: 5,
+    overflow: 'hidden',
+  },
+  barTrackFill: {
+    height: '100%',
+    borderRadius: 5,
+  },
+  earnedText: {
+    textAlign: 'center',
+    fontSize: 13,
+    marginTop: 16,
+  },
+
+  // Quests
+  questsWrapper: {
+    paddingHorizontal: 20,
+    marginTop: 32,
+  },
+  sectionTitle: {
+    color: '#FFF',
+    fontSize: 20,
+    fontWeight: '800',
+    marginBottom: 16,
+    letterSpacing: 0.5,
+  },
+  questRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 12,
+    paddingHorizontal: 16,
+    backgroundColor: 'rgba(15, 22, 18, 0.5)', // Match dark glassy look
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.06)',
+    borderRadius: 18,
+    marginBottom: 12,
+  },
+  questIconBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 14,
+    borderWidth: 1,
+    borderColor: '#4A5B45',
+  },
+  questTextGroup: {
+    flex: 1,
+  },
+  questLabel: {
+    color: '#FFF',
+    fontSize: 14,
+    fontWeight: '800',
+    letterSpacing: -0.2,
+    marginBottom: 2,
+  },
+  questMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  questDuration: {
+    color: 'rgba(255,255,255,0.5)',
+    fontSize: 12,
+    fontWeight: '600',
+    marginLeft: 4,
+  },
+  dot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  actionGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  questRewardText: {
+    color: '#84CC16',
+    fontSize: 13,
+    fontWeight: '900',
+    marginRight: 10,
+  },
+  chevronPill: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#4ADE80',
+    shadowColor: '#84CC16', shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0.4, shadowRadius: 5,
+  },
 });

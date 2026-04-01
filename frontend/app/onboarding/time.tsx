@@ -5,6 +5,7 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import { PrimaryButton } from '@/components/ui/PrimaryButton';
 import { SelectableRow } from '@/components/ui/SelectableRow';
 import { ProgressBar } from '@/components/ui/ProgressBar';
+import { TopHeader } from '@/components/ui/TopHeader';
 import { useAppTheme } from '@/hooks/use-app-theme';
 
 const TIME_OPTIONS = [
@@ -39,6 +40,7 @@ export default function TimeScreen() {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
+      <TopHeader />
       <ScrollView contentContainerStyle={styles.scrollContent} bounces={false}>
         <View style={styles.topBar}>
           <ProgressBar currentStep={2} totalSteps={3} />
@@ -87,7 +89,7 @@ const styles = StyleSheet.create({
   },
   topBar: {
     paddingTop: 16,
-    marginBottom: 32,
+    marginBottom: 16,
     alignItems: 'center',
   },
   header: {

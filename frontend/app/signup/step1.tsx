@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { PrimaryButton } from '@/components/ui/PrimaryButton';
 import { CustomInput } from '@/components/ui/CustomInput';
 import { ProgressBar } from '@/components/ui/ProgressBar';
+import { TopHeader } from '@/components/ui/TopHeader';
 import { Toast } from '@/components/ui/Toast';
 import { Colors } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
@@ -55,6 +56,7 @@ export default function SignupStep1() {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
+      <TopHeader />
       <KeyboardAvoidingView 
         style={styles.keyboardView} 
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -173,8 +175,8 @@ const styles = StyleSheet.create({
   topBar: {
     alignItems: 'center',
     paddingHorizontal: 24,
-    paddingTop: 16,
-    marginBottom: 24,
+    paddingTop: 8,
+    marginBottom: 16,
   },
   header: {
     paddingHorizontal: 24,

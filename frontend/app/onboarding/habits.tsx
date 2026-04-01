@@ -5,6 +5,7 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import { PrimaryButton } from '@/components/ui/PrimaryButton';
 import { HabitCard } from '@/components/ui/HabitCard';
 import { ProgressBar } from '@/components/ui/ProgressBar';
+import { TopHeader } from '@/components/ui/TopHeader';
 import { Toast } from '@/components/ui/Toast';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import { useAuth } from '@/context/AuthContext';
@@ -65,6 +66,7 @@ export default function HabitsScreen() {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
+      <TopHeader />
       <ScrollView contentContainerStyle={styles.scrollContent} bounces={false}>
         <View style={styles.topBar}>
           <ProgressBar currentStep={3} totalSteps={3} />
@@ -121,7 +123,7 @@ const styles = StyleSheet.create({
   },
   topBar: {
     paddingTop: 16,
-    marginBottom: 32,
+    marginBottom: 16,
     alignItems: 'center',
   },
   header: {
