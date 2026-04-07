@@ -10,8 +10,6 @@ import { AICoachOverlay } from '@/components/AICoachOverlay';
 import { ScheduleProvider } from '@/context/ScheduleContext';
 import { CoachProvider } from '@/context/CoachContext';
 import { NotificationProvider } from '@/context/NotificationContext';
-import { CelebrationOverlay } from '@/components/CelebrationOverlay';
-
 export const unstable_settings = {
   anchor: '(tabs)',
 };
@@ -60,7 +58,6 @@ function RootLayoutNav() {
               <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
             </Stack>
             {user && user.habits && user.habits.length > 0 && <AICoachOverlay />}
-            <CelebrationOverlay />
           </CoachProvider>
         </ScheduleProvider>
       </NotificationProvider>
