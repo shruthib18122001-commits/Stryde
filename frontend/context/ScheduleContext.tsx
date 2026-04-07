@@ -1,6 +1,5 @@
 import React, { createContext, useContext, useState, ReactNode } from 'react';
 import { useNotifications } from './NotificationContext';
-import { triggerCelebration, triggerAlert } from '@/components/CelebrationOverlay';
 
 export type Priority = 'P1' | 'P2' | 'P3';
 export type TaskType = 'non-negotiable' | 'bonus';
@@ -29,15 +28,33 @@ const ScheduleContext = createContext<ScheduleContextType | undefined>(undefined
 
 export const ScheduleProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [tasks, setTasksState] = useState<Task[]>([]);
-  const { schedulePreTaskReminder, sendImmediateNotification } = useNotifications();
+  const { schedulePreTaskReminder, sendImmediateNotification, triggerInAppAlert } = useNotifications();
 
   const addNonNegotiable = async (text: string, priority: Priority, timeSlot?: string) => {
     let reminderId = null;
     if (timeSlot) {
       reminderId = await schedulePreTaskReminder(text, timeSlot);
-      triggerAlert('Quest Scheduled ⏰', `Start doing this task around ${timeSlot}`, 'info');
+      triggerInAppAlert(
+        "You're building something remarkable", 
+        `${text} — Scheduled for ${timeSlot}`, 
+        'info',
+        {
+          isInteractive: true,
+          primaryAction: { label: 'Done', onPress: () => console.log('Done pressed') },
+          secondaryAction: { label: 'Remind Later', onPress: () => console.log('Remind Later pressed') }
+        }
+      );
     } else {
-      triggerAlert('Quest Added ✅', `Don't forget to complete: ${text}`, 'info');
+      triggerInAppAlert(
+        "You're building something remarkable", 
+        `${text} — 1 hour of creation.`, 
+        'info',
+        {
+          isInteractive: true,
+          primaryAction: { label: 'Done', onPress: () => console.log('Done pressed') },
+          secondaryAction: { label: 'Remind Later', onPress: () => console.log('Remind Later pressed') }
+        }
+      );
     }
 
     const newTask: Task = {
@@ -57,9 +74,9 @@ export const ScheduleProvider: React.FC<{ children: ReactNode }> = ({ children }
     let reminderId = null;
     if (timeSlot) {
       reminderId = await schedulePreTaskReminder(text, timeSlot);
-      triggerAlert('Bonus Scheduled ⏰', `Start doing this task around ${timeSlot}`, 'info');
+      triggerInAppAlert('Bonus Scheduled ⏰', `Start doing this task around ${timeSlot}`, 'info');
     } else {
-      triggerAlert('Bonus Added ✅', `Don't forget to complete: ${text}`, 'info');
+      triggerInAppAlert('Bonus Added ✅', `Don't forget to complete: ${text}`, 'info');
     }
 
     const newTask: Task = {
@@ -90,7 +107,7 @@ export const ScheduleProvider: React.FC<{ children: ReactNode }> = ({ children }
       });
 
       if (isNowCompleted) {
-        triggerCelebration(toggledText);
+        triggerInAppAlert('Hurray you completed this task...', `proceed to next one: ${toggledText}`, 'success');
         sendImmediateNotification(
           "Hurray! 🚀", 
           `You completed this task: ${toggledText}... proceed to next one...`

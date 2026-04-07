@@ -10,7 +10,8 @@ import {
   KeyboardAvoidingView,
   Platform,
   Alert,
-  ActivityIndicator
+  ActivityIndicator,
+  Modal
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -20,6 +21,20 @@ import { useSchedule, Priority } from '@/context/ScheduleContext';
 import { useCoach } from '@/context/CoachContext';
 import { LinearGradient } from 'expo-linear-gradient';
 
+const generateTimeSlots = () => {
+  const slots = [];
+  for (let h = 0; h < 24; h++) {
+    for (let m of [0, 30]) {
+      const ampm = h >= 12 ? 'PM' : 'AM';
+      const hour = h % 12 === 0 ? 12 : h % 12;
+      const minutes = m === 0 ? '00' : '30';
+      slots.push(`${hour}:${minutes} ${ampm}`);
+    }
+  }
+  return slots;
+};
+const ALL_TIMES = generateTimeSlots();
+
 export default function SchedulerScreen() {
   const theme = useAppTheme();
   const { user } = useAuth();
@@ -28,13 +43,22 @@ export default function SchedulerScreen() {
 
   const [nnText, setNnText] = useState('');
   const [nnPriority, setNnPriority] = useState<Priority>('P1');
-  const [nnTime, setNnTime] = useState('');
+  const [nnStart, setNnStart] = useState<string | null>(null);
+  const [nnEnd, setNnEnd] = useState<string | null>(null);
   
   const [bonusText, setBonusText] = useState('');
   const [bonusPriority, setBonusPriority] = useState<Priority>('P1');
-  const [bonusTime, setBonusTime] = useState('');
+  const [bonusStart, setBonusStart] = useState<string | null>(null);
+  const [bonusEnd, setBonusEnd] = useState<string | null>(null);
 
   const [isOptimizing, setIsOptimizing] = useState(false);
+  const [activePicker, setActivePicker] = useState<'nnStart' | 'nnEnd' | 'bonusStart' | 'bonusEnd' | null>(null);
+
+  const getTimeString = (start: string | null, end: string | null) => {
+    if (start && end) return `${start} - ${end}`;
+    if (start) return `${start} - End Time`;
+    return '';
+  };
 
   const firstName = user?.name?.split(' ')[0] ?? 'there';
   const bgImageSource = user?.gender === 'male'
@@ -43,17 +67,19 @@ export default function SchedulerScreen() {
 
   const handleAddNN = () => {
     if (!nnText.trim()) return;
-    addNonNegotiable(nnText.trim(), nnPriority, nnTime.trim());
+    addNonNegotiable(nnText.trim(), nnPriority, getTimeString(nnStart, nnEnd));
     setNnText('');
-    setNnTime('');
+    setNnStart(null);
+    setNnEnd(null);
     Alert.alert('Success', 'Non-negotiable task added!');
   };
 
   const handleAddBonus = () => {
     if (!bonusText.trim()) return;
-    addBonus(bonusText.trim(), bonusPriority, bonusTime.trim());
+    addBonus(bonusText.trim(), bonusPriority, getTimeString(bonusStart, bonusEnd));
     setBonusText('');
-    setBonusTime('');
+    setBonusStart(null);
+    setBonusEnd(null);
     Alert.alert('Success', 'Bonus task added!');
   };
 
@@ -109,7 +135,7 @@ export default function SchedulerScreen() {
               <View style={styles.inputRow}>
                 <TextInput
                   style={styles.input}
-                  placeholder="What *must* you do today?"
+                  placeholder="Task to focus on..."
                   placeholderTextColor="rgba(255,255,255,0.4)"
                   value={nnText}
                   onChangeText={setNnText}
@@ -117,15 +143,20 @@ export default function SchedulerScreen() {
                 {renderPrioritySelector(nnPriority, setNnPriority)}
               </View>
 
-              <View style={styles.inputRow}>
-                <Ionicons name="time-outline" size={18} color="rgba(255,255,255,0.4)" style={{ marginLeft: 16 }} />
-                <TextInput
-                  style={styles.input}
-                  placeholder="When? (e.g. 9am - 11am)"
-                  placeholderTextColor="rgba(255,255,255,0.4)"
-                  value={nnTime}
-                  onChangeText={setNnTime}
-                />
+              <View style={{ flexDirection: 'row', gap: 12, marginBottom: 12 }}>
+                <TouchableOpacity style={[styles.inputRow, { flex: 1, marginBottom: 0 }]} onPress={() => setActivePicker('nnStart')} activeOpacity={0.7}>
+                  <Ionicons name="time-outline" size={16} color="rgba(255,255,255,0.4)" style={{ marginRight: 6 }} />
+                  <Text style={[styles.input, { lineHeight: 54, color: nnStart ? '#FFF' : 'rgba(255,255,255,0.4)' }]}>
+                    {nnStart ? nnStart : 'Start Time'}
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity style={[styles.inputRow, { flex: 1, marginBottom: 0 }]} onPress={() => setActivePicker('nnEnd')} activeOpacity={0.7}>
+                  <Ionicons name="time-outline" size={16} color="rgba(255,255,255,0.4)" style={{ marginRight: 6 }} />
+                  <Text style={[styles.input, { lineHeight: 54, color: nnEnd ? '#FFF' : 'rgba(255,255,255,0.4)' }]}>
+                    {nnEnd ? nnEnd : 'End Time'}
+                  </Text>
+                </TouchableOpacity>
               </View>
 
               <Text style={styles.xpTip}>
@@ -153,7 +184,7 @@ export default function SchedulerScreen() {
               <View style={styles.inputRow}>
                 <TextInput
                   style={styles.input}
-                  placeholder="What *could* you do today?"
+                  placeholder="Bonus task..."
                   placeholderTextColor="rgba(255,255,255,0.4)"
                   value={bonusText}
                   onChangeText={setBonusText}
@@ -161,15 +192,20 @@ export default function SchedulerScreen() {
                 {renderPrioritySelector(bonusPriority, setBonusPriority)}
               </View>
 
-              <View style={styles.inputRow}>
-                <Ionicons name="time-outline" size={18} color="rgba(255,255,255,0.4)" style={{ marginLeft: 16 }} />
-                <TextInput
-                  style={styles.input}
-                  placeholder="When? (e.g. After work)"
-                  placeholderTextColor="rgba(255,255,255,0.4)"
-                  value={bonusTime}
-                  onChangeText={setBonusTime}
-                />
+              <View style={{ flexDirection: 'row', gap: 12, marginBottom: 12 }}>
+                <TouchableOpacity style={[styles.inputRow, { flex: 1, marginBottom: 0 }]} onPress={() => setActivePicker('bonusStart')} activeOpacity={0.7}>
+                  <Ionicons name="time-outline" size={16} color="rgba(255,255,255,0.4)" style={{ marginRight: 6 }} />
+                  <Text style={[styles.input, { lineHeight: 54, color: bonusStart ? '#FFF' : 'rgba(255,255,255,0.4)' }]}>
+                    {bonusStart ? bonusStart : 'Start Time'}
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity style={[styles.inputRow, { flex: 1, marginBottom: 0 }]} onPress={() => setActivePicker('bonusEnd')} activeOpacity={0.7}>
+                  <Ionicons name="time-outline" size={16} color="rgba(255,255,255,0.4)" style={{ marginRight: 6 }} />
+                  <Text style={[styles.input, { lineHeight: 54, color: bonusEnd ? '#FFF' : 'rgba(255,255,255,0.4)' }]}>
+                    {bonusEnd ? bonusEnd : 'End Time'}
+                  </Text>
+                </TouchableOpacity>
               </View>
 
               <Text style={styles.xpTip}>
@@ -209,6 +245,45 @@ export default function SchedulerScreen() {
           </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
+
+      {/* Custom Cross-Platform Time Dropdown Modal */}
+      {activePicker ? (
+        <Modal visible transparent animationType="slide">
+           <View style={styles.modalOverlay}>
+              <View style={styles.timePickerCard}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 16 }}>
+                   <Text style={styles.timePickerTitle}>
+                     {activePicker.includes('Start') ? 'Select Start Time' : 'Select End Time'}
+                   </Text>
+                   <TouchableOpacity onPress={() => setActivePicker(null)}>
+                     <Text style={{ color: theme.primary, fontSize: 16, fontWeight: '700' }}>Cancel</Text>
+                   </TouchableOpacity>
+                </View>
+                
+                <ScrollView style={{ maxHeight: 300 }} showsVerticalScrollIndicator={true}>
+                  {ALL_TIMES.map((timeStr) => {
+                    return (
+                      <TouchableOpacity 
+                        key={timeStr} 
+                        style={styles.timeSlotBtn}
+                        onPress={() => {
+                          if (activePicker === 'nnStart') setNnStart(timeStr);
+                          if (activePicker === 'nnEnd') setNnEnd(timeStr);
+                          if (activePicker === 'bonusStart') setBonusStart(timeStr);
+                          if (activePicker === 'bonusEnd') setBonusEnd(timeStr);
+                          setActivePicker(null);
+                        }}
+                      >
+                        <Text style={styles.timeSlotText}>{timeStr}</Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </ScrollView>
+              </View>
+           </View>
+        </Modal>
+      ) : null}
+
     </View>
   );
 }
@@ -219,7 +294,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#0A0F0D',
   },
   scrollContent: {
-    padding: 24,
+    padding: 16,
     paddingBottom: 40,
   },
   header: {
@@ -241,7 +316,7 @@ const styles = StyleSheet.create({
   sectionCard: {
     backgroundColor: 'rgba(15, 22, 18, 0.7)',
     borderRadius: 24,
-    padding: 20,
+    padding: 16,
     borderWidth: 1,
     marginBottom: 20,
   },
@@ -257,15 +332,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: 'rgba(255,255,255,0.05)',
     borderRadius: 16,
-    paddingLeft: 16,
+    paddingLeft: 12,
     marginBottom: 12,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.1)',
   },
   input: {
     flex: 1,
+    flexShrink: 1,
+    minWidth: 0,
     color: '#FFF',
-    fontSize: 15,
+    fontSize: 14,
     height: 54,
   },
   priorityContainer: {
@@ -274,15 +351,16 @@ const styles = StyleSheet.create({
     borderLeftColor: 'rgba(255,255,255,0.1)',
     height: 54,
     alignItems: 'center',
-    paddingHorizontal: 8,
+    paddingHorizontal: 4,
+    flexShrink: 0,
   },
   priorityPill: {
-    paddingHorizontal: 8,
+    paddingHorizontal: 4,
     paddingVertical: 4,
     borderRadius: 8,
     borderWidth: 1,
     borderColor: 'transparent',
-    marginHorizontal: 2,
+    marginHorizontal: 1,
   },
   priorityText: {
     color: 'rgba(255,255,255,0.4)',
@@ -335,6 +413,39 @@ const styles = StyleSheet.create({
   },
   aiPromptText: {
     color: 'rgba(255,255,255,0.6)',
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'flex-end',
+  },
+  timePickerCard: {
+    backgroundColor: '#1E293B',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: 24,
+    paddingBottom: 40,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -5 },
+    shadowOpacity: 0.3,
+    shadowRadius: 10,
+  },
+  timePickerTitle: {
+    color: '#FFF',
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  timeSlotBtn: {
+    backgroundColor: 'rgba(255,255,255,0.05)',
+    paddingVertical: 14,
+    borderRadius: 12,
+    marginBottom: 8,
+    alignItems: 'center',
+  },
+  timeSlotText: {
+    color: '#FFF',
     fontSize: 15,
     fontWeight: '600',
   },

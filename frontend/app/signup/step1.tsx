@@ -11,12 +11,11 @@ import { Colors } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import { Ionicons } from '@expo/vector-icons';
 
-type Gender = 'female' | 'male' | 'prefer_not_to_say';
+type Gender = 'female' | 'male';
 
 const GENDER_OPTIONS: { id: Gender; label: string; icon: keyof typeof Ionicons.glyphMap; color: string }[] = [
   { id: 'female', label: 'Female', icon: 'female', color: '#F0A175' },
   { id: 'male', label: 'Male', icon: 'male', color: '#438EA3' },
-  { id: 'prefer_not_to_say', label: 'Prefer not to say', icon: 'person', color: '#7574B3' },
 ];
 
 export default function SignupStep1() {
@@ -120,7 +119,7 @@ export default function SignupStep1() {
                           backgroundColor: isSelected ? option.color : theme.secondary,
                           borderColor: isSelected ? option.color : theme.border,
                           borderWidth: isSelected ? 2 : 1,
-                          flex: option.id === 'prefer_not_to_say' ? 2 : 1,
+                          flex: 1,
                         }
                       ]}
                       onPress={() => setGender(option.id)}

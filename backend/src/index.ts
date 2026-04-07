@@ -192,26 +192,42 @@ function generateCoachResponse(userMsg: string, history: any[]): { text: string;
         let assignedRange = '';
         
         // Determine base range from explicit preference
-        if (timePrefStr.includes('morning') || timePrefStr.includes('am')) {
-          assignedRange = 'Morning';
-        } else if (timePrefStr.includes('afternoon') || timePrefStr.includes('mid')) {
-          assignedRange = 'Afternoon';
-        } else if (timePrefStr.includes('evening') || timePrefStr.includes('night') || timePrefStr.includes('pm')) {
-          assignedRange = 'Evening';
-        } else {
-          // Fallback to priority-based routing
-          if (priority === 'P1') assignedRange = 'Morning';
-          else if (priority === 'P2') assignedRange = 'Afternoon';
-          else assignedRange = 'Evening';
-        }
+        const hasExplicitTime = /\d/.test(timePrefStr);
 
-        // Assign specific time
-        if (assignedRange === 'Morning') {
-          timeSlot = isQuickTask ? '08:00 - 08:30' : '09:00 - 11:30';
-        } else if (assignedRange === 'Afternoon') {
-           timeSlot = isQuickTask ? '13:00 - 13:15' : '14:00 - 16:00';
+        if (hasExplicitTime) {
+          // Preserve their exact time!
+          timeSlot = timePrefStr;
+          
+          if (timePrefStr.includes('am') || timePrefStr.includes('morning')) {
+            assignedRange = 'Morning';
+          } else if (timePrefStr.includes('pm') && (timePrefStr.match(/12|1|2|3|4|5/))) {
+            assignedRange = 'Afternoon';
+          } else {
+            assignedRange = 'Evening';
+          }
         } else {
-           timeSlot = isQuickTask ? '19:00 - 19:30' : '20:00 - 21:30';
+          // Generic bucket mapping
+          if (timePrefStr.includes('morning') || timePrefStr.includes('am')) {
+            assignedRange = 'Morning';
+          } else if (timePrefStr.includes('afternoon') || timePrefStr.includes('mid')) {
+            assignedRange = 'Afternoon';
+          } else if (timePrefStr.includes('evening') || timePrefStr.includes('night') || timePrefStr.includes('pm')) {
+            assignedRange = 'Evening';
+          } else {
+            // Fallback to priority-based routing
+            if (priority === 'P1') assignedRange = 'Morning';
+            else if (priority === 'P2') assignedRange = 'Afternoon';
+            else assignedRange = 'Evening';
+          }
+
+          // Assign generic block
+          if (assignedRange === 'Morning') {
+            timeSlot = isQuickTask ? '08:00 - 08:30' : '09:00 - 11:30';
+          } else if (assignedRange === 'Afternoon') {
+             timeSlot = isQuickTask ? '13:00 - 13:15' : '14:00 - 16:00';
+          } else {
+             timeSlot = isQuickTask ? '19:00 - 19:30' : '20:00 - 21:30';
+          }
         }
 
         // Record reasoning

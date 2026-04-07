@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, Dimensions, Modal } from 'react-native';
+import { View, Text, StyleSheet, Dimensions, TouchableOpacity } from 'react-native';
 import Animated, { 
   useSharedValue, 
   useAnimatedStyle, 
@@ -9,60 +9,74 @@ import Animated, {
   runOnJS
 } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
+import { BlurView } from 'expo-blur';
+import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
+
+import { useNotifications } from '@/context/NotificationContext';
 
 const { width } = Dimensions.get('window');
 
-// Global event emitter system for alerts
-type AlertType = 'success' | 'info';
-export type AlertEvent = { title: string; message: string; type: AlertType };
-type AlertListener = (event: AlertEvent) => void;
-const listeners = new Set<AlertListener>();
-
-export const triggerAlert = (title: string, message: string, type: AlertType = 'success') => {
-  listeners.forEach(listener => listener({ title, message, type }));
-};
-
-// Backwards compatibility for ScheduleContext
-export const triggerCelebration = (taskName: string) => {
-  triggerAlert('Hurray you completed this task...', `proceed to next one: ${taskName}`, 'success');
-};
+// Keep dummy triggers around just in case some rogue files rely on them
+export const triggerAlert = () => {};
+export const triggerCelebration = () => {};
 
 export const CelebrationOverlay = () => {
-  const [activeAlert, setActiveAlert] = useState<AlertEvent | null>(null);
+  const { activeAlert, clearAlert } = useNotifications();
   const [visible, setVisible] = useState(false);
   
   const translateY = useSharedValue(-200);
   const scale = useSharedValue(0.8);
 
+  // Manual dismiss helper
+  const handleAction = (action?: () => void) => {
+    if (action) action();
+    // Start dismiss animation immediately when action is performed
+    scale.value = withSpring(0.8);
+    translateY.value = withSpring(-200, { damping: 12, stiffness: 100 }, (finished) => {
+      if (finished) {
+        runOnJS(setVisible)(false);
+        runOnJS(clearAlert)();
+      }
+    });
+  };
+
   useEffect(() => {
-    const handleAlert = (event: AlertEvent) => {
-      setActiveAlert(event);
+    if (activeAlert) {
       setVisible(true);
       
-      if (event.type === 'success') {
+      if (activeAlert.type === 'success') {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       } else {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
       }
       
-      // Animate In
-      scale.value = withSpring(1);
-      translateY.value = withSpring(80, { damping: 12, stiffness: 100 });
-      
-      // Animate Out after 4.5 seconds
-      translateY.value = withDelay(4500, withSpring(-200, {}, () => {
-        runOnJS(setVisible)(false);
-        runOnJS(setActiveAlert)(null);
-      }));
-    };
+      if (activeAlert.isInteractive) {
+        // Interactive alerts stay on screen
+        scale.value = withSpring(1);
+        translateY.value = withSpring(80, { damping: 12, stiffness: 100 });
+      } else {
+        // Standard non-interactive alerts animate In and Out sequentially
+        scale.value = withSequence(
+          withSpring(1),
+          withDelay(4500, withSpring(0.8))
+        );
 
-    listeners.add(handleAlert);
-    return () => {
-      listeners.delete(handleAlert);
-    };
-  }, []);
+        translateY.value = withSequence(
+          withSpring(80, { damping: 12, stiffness: 100 }),
+          withDelay(4500, withSpring(-200, {}, (finished) => {
+            if (finished) {
+              runOnJS(setVisible)(false);
+              runOnJS(clearAlert)();
+            }
+          }))
+        );
+      }
+    } else {
+      setVisible(false);
+      translateY.value = -200;
+    }
+  }, [activeAlert]);
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [
@@ -74,24 +88,57 @@ export const CelebrationOverlay = () => {
   if (!activeAlert || !visible) return null;
 
   return (
-    <Modal transparent visible={visible} animationType="none" pointerEvents="none">
-      <Animated.View style={[styles.container, animatedStyle]}>
-        <LinearGradient
-          colors={activeAlert.type === 'success' ? ['#10B981', '#059669'] : ['#3B82F6', '#2563EB']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.toast}
-        >
-          <View style={styles.iconContainer}>
-            <Ionicons name={activeAlert.type === 'success' ? "trophy" : "notifications"} size={24} color="#FFF" />
+    <Animated.View 
+      style={[styles.container, animatedStyle]} 
+      pointerEvents={activeAlert.isInteractive ? "auto" : "none"}
+    >
+      <BlurView intensity={80} tint="light" style={styles.blurContainer}>
+        {/* Main Content Area */}
+        <View style={styles.contentRow}>
+          {/* Avatar Area */}
+          <View style={styles.avatarContainer}>
+             <Image 
+               source={require('@/assets/images/robot_avatar.png')}
+               style={styles.avatarImage}
+               contentFit="contain"
+             />
           </View>
+
+          {/* Text Area */}
           <View style={styles.textContainer}>
             <Text style={styles.title}>{activeAlert.title}</Text>
             <Text style={styles.subtitle} numberOfLines={2}>{activeAlert.message}</Text>
           </View>
-        </LinearGradient>
-      </Animated.View>
-    </Modal>
+        </View>
+
+        {/* Interactive Buttons */}
+        {activeAlert.isInteractive && (
+          <View style={styles.actionRow}>
+            {activeAlert.primaryAction && (
+              <TouchableOpacity 
+                style={styles.primaryBtn} 
+                onPress={() => handleAction(activeAlert.primaryAction?.onPress)}
+                activeOpacity={0.8}
+              >
+                <Ionicons name="checkmark" size={16} color="#FFF" style={{marginRight: 6}} />
+                <Text style={styles.primaryBtnText}>{activeAlert.primaryAction.label}</Text>
+              </TouchableOpacity>
+            )}
+
+            {activeAlert.secondaryAction && (
+              <TouchableOpacity 
+                style={styles.secondaryBtn} 
+                onPress={() => handleAction(activeAlert.secondaryAction?.onPress)}
+                activeOpacity={0.8}
+              >
+                <Ionicons name="time-outline" size={16} color="#333" style={{marginRight: 6}} />
+                <Text style={styles.secondaryBtnText}>{activeAlert.secondaryAction.label}</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        )}
+      </BlurView>
+    </Animated.View>
   );
 };
 
@@ -104,38 +151,78 @@ const styles = StyleSheet.create({
     zIndex: 1000,
     elevation: 10,
   },
-  toast: {
+  blurContainer: {
+    width: width * 0.9,
+    padding: 20,
+    borderRadius: 24,
+    overflow: 'hidden',
+    backgroundColor: 'rgba(255,255,255,0.4)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.7)',
+    shadowColor: '#4F46E5',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.15,
+    shadowRadius: 20,
+  },
+  contentRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 16,
-    borderRadius: 20,
-    width: width * 0.9,
-    shadowColor: '#10B981',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 10,
   },
-  iconContainer: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
+  avatarContainer: {
+    width: 60,
+    height: 60,
+    marginRight: 16,
+  },
+  avatarImage: {
+    width: '100%',
+    height: '100%',
   },
   textContainer: {
     flex: 1,
   },
   title: {
-    color: '#FFF',
-    fontSize: 15,
+    color: '#1E293B',
+    fontSize: 17,
     fontWeight: '800',
-    marginBottom: 4,
+    marginBottom: 6,
   },
   subtitle: {
-    color: 'rgba(255,255,255,0.9)',
-    fontSize: 13,
+    color: '#475569',
+    fontSize: 14,
     fontWeight: '500',
+    lineHeight: 20,
+  },
+  actionRow: {
+    flexDirection: 'row',
+    marginTop: 20,
+    gap: 12,
+  },
+  primaryBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#4F46E5',
+    paddingVertical: 12,
+    borderRadius: 16,
+  },
+  primaryBtnText: {
+    color: '#FFF',
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  secondaryBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.06)',
+    paddingVertical: 12,
+    borderRadius: 16,
+  },
+  secondaryBtnText: {
+    color: '#333',
+    fontSize: 15,
+    fontWeight: '700',
   },
 });

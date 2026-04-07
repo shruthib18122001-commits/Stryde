@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, ReactNode } from 'react';
+import React, { createContext, useContext, useEffect, ReactNode, useState } from 'react';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
@@ -21,11 +21,41 @@ interface NotificationContextType {
   scheduleDailyPlanReminder: () => Promise<void>;
   scheduleDailyReview: () => Promise<void>;
   sendImmediateNotification: (title: string, body: string) => Promise<void>;
+  
+  // In-app Alert System
+  activeAlert: { 
+    title: string; 
+    message: string; 
+    type: 'success' | 'info';
+    isInteractive?: boolean;
+    primaryAction?: { label: string; onPress: () => void };
+    secondaryAction?: { label: string; onPress: () => void };
+  } | null;
+  triggerInAppAlert: (
+    title: string, 
+    message: string, 
+    type?: 'success' | 'info',
+    options?: {
+      isInteractive?: boolean;
+      primaryAction?: { label: string; onPress: () => void };
+      secondaryAction?: { label: string; onPress: () => void };
+    }
+  ) => void;
+  clearAlert: () => void;
 }
 
 const NotificationContext = createContext<NotificationContextType | undefined>(undefined);
 
 export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
+  const [activeAlert, setActiveAlert] = useState<{ 
+    title: string; 
+    message: string; 
+    type: 'success' | 'info';
+    isInteractive?: boolean;
+    primaryAction?: { label: string; onPress: () => void };
+    secondaryAction?: { label: string; onPress: () => void };
+  } | null>(null);
+
   useEffect(() => {
     if (Platform.OS !== 'web') {
       registerForPushNotificationsAsync();
@@ -33,6 +63,21 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
       scheduleDailyReview();
     }
   }, []);
+
+  const triggerInAppAlert = (
+    title: string, 
+    message: string, 
+    type: 'success' | 'info' = 'success',
+    options?: {
+      isInteractive?: boolean;
+      primaryAction?: { label: string; onPress: () => void };
+      secondaryAction?: { label: string; onPress: () => void };
+    }
+  ) => {
+    setActiveAlert({ title, message, type, ...options });
+  };
+
+  const clearAlert = () => setActiveAlert(null);
 
   async function registerForPushNotificationsAsync() {
     if (Platform.OS === 'android') {
@@ -156,7 +201,10 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
       cancelNotification,
       scheduleDailyPlanReminder,
       scheduleDailyReview,
-      sendImmediateNotification
+      sendImmediateNotification,
+      activeAlert,
+      triggerInAppAlert,
+      clearAlert
     }}>
       {children}
     </NotificationContext.Provider>
