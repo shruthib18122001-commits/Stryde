@@ -6,6 +6,11 @@ import { useEffect } from 'react';
 
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
+import { AICoachOverlay } from '@/components/AICoachOverlay';
+import { ScheduleProvider } from '@/context/ScheduleContext';
+import { CoachProvider } from '@/context/CoachContext';
+import { NotificationProvider } from '@/context/NotificationContext';
+import { CelebrationOverlay } from '@/components/CelebrationOverlay';
 
 export const unstable_settings = {
   anchor: '(tabs)',
@@ -43,14 +48,22 @@ function RootLayoutNav() {
 
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Stack screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="index" />
-        <Stack.Screen name="login" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="signup" />
-        <Stack.Screen name="onboarding" />
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
-      </Stack>
+      <NotificationProvider>
+        <ScheduleProvider>
+          <CoachProvider>
+            <Stack screenOptions={{ headerShown: false }}>
+              <Stack.Screen name="index" />
+              <Stack.Screen name="login" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="signup" />
+              <Stack.Screen name="onboarding" />
+              <Stack.Screen name="(tabs)" />
+              <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
+            </Stack>
+            <AICoachOverlay />
+            <CelebrationOverlay />
+          </CoachProvider>
+        </ScheduleProvider>
+      </NotificationProvider>
       <StatusBar style="dark" />
     </ThemeProvider>
   );

@@ -145,8 +145,108 @@ app.post('/api/auth/onboarding', async (req: Request, res: Response): Promise<an
 });
 
 // Simulating an AI Agent State Machine
-function generateCoachResponse(userMsg: string, history: any[]): { text: string; quickReplies: string[] } {
+function generateCoachResponse(userMsg: string, history: any[]): { text: string; quickReplies: string[]; suggestedTasks?: any[] } {
   const lowerMsg = userMsg.toLowerCase();
+
+  // Optimization Request Detection
+  if (lowerMsg.includes('optimize my plan')) {
+    // Extract tasks from message (in a real app, use an LLM to parse)
+    // For this simulation, we'll assume the message has the format: "- Task text (P1 @ Evening)"
+    const lines = userMsg.split('\n').filter(l => l.startsWith('- '));
+    
+    // Simulate reasoning collection
+    let reasoningBullets: string[] = [];
+    let finalTasks: any[] = [];
+
+    lines.forEach((l, i) => {
+      const match = l.match(/- (.*?)\s*\((.*?)(?:\s*@\s*(.*))?\)/);
+      const text = match ? match[1].trim() : l.replace('- ', '').trim();
+      const priorityStr = match ? match[2].trim() : 'P3';
+      const timePrefStr = match && match[3] ? match[3].trim().toLowerCase() : '';
+
+      const priority = priorityStr.includes('P1') ? 'P1' : priorityStr.includes('P2') ? 'P2' : 'P3';
+      const type = i < 2 ? 'non-negotiable' : 'bonus'; // Simulated split
+      
+      const isContinuousTask = text.toLowerCase().includes('water') || text.toLowerCase().includes('hydrate') || text.toLowerCase().includes('posture');
+      const isQuickTask = text.toLowerCase().includes('meditate') || text.toLowerCase().includes('read');
+
+      if (isContinuousTask) {
+        // Expand continuous tasks into multiple daily checkpoints
+        const checkpoints = ['10:00', '13:00', '16:00', '19:00'];
+        reasoningBullets.push(`Identified "${text}" as a continuous habit. Broken down into steady checkpoints across the day.`);
+        
+        checkpoints.forEach((time, index) => {
+          finalTasks.push({
+            id: `suggested_${Date.now()}_${i}_${index}`,
+            text: `${text} (Checkpoint ${index + 1})`,
+            priority,
+            type,
+            completed: false,
+            xp: 50, // Smaller XP for continuous micro-tasks
+            timeSlot: time
+          });
+        });
+      } else {
+        // Standard task mapping
+        let timeSlot = '';
+        let assignedRange = '';
+        
+        // Determine base range from explicit preference
+        if (timePrefStr.includes('morning') || timePrefStr.includes('am')) {
+          assignedRange = 'Morning';
+        } else if (timePrefStr.includes('afternoon') || timePrefStr.includes('mid')) {
+          assignedRange = 'Afternoon';
+        } else if (timePrefStr.includes('evening') || timePrefStr.includes('night') || timePrefStr.includes('pm')) {
+          assignedRange = 'Evening';
+        } else {
+          // Fallback to priority-based routing
+          if (priority === 'P1') assignedRange = 'Morning';
+          else if (priority === 'P2') assignedRange = 'Afternoon';
+          else assignedRange = 'Evening';
+        }
+
+        // Assign specific time
+        if (assignedRange === 'Morning') {
+          timeSlot = isQuickTask ? '08:00 - 08:30' : '09:00 - 11:30';
+        } else if (assignedRange === 'Afternoon') {
+           timeSlot = isQuickTask ? '13:00 - 13:15' : '14:00 - 16:00';
+        } else {
+           timeSlot = isQuickTask ? '19:00 - 19:30' : '20:00 - 21:30';
+        }
+
+        // Record reasoning
+        if (timePrefStr) {
+          reasoningBullets.push(`Assigned "${text}" to ${assignedRange} as requested (${timeSlot}).`);
+        } else if (priority === 'P1') {
+          reasoningBullets.push(`Prioritized "${text}" (P1) for your ${assignedRange} peak focus window (${timeSlot}).`);
+        } else if (isQuickTask) {
+           reasoningBullets.push(`Scheduled quick recovery task "${text}" for ${assignedRange} (${timeSlot}).`);
+        } else {
+          reasoningBullets.push(`Slotted bonus task "${text}" into ${assignedRange} (${timeSlot}).`);
+        }
+
+        finalTasks.push({
+          id: 'suggested_' + Date.now() + i,
+          text,
+          priority,
+          type,
+          completed: false,
+          xp: priority === 'P1' ? 300 : priority === 'P2' ? 200 : 100,
+          timeSlot
+        });
+      }
+    });
+
+    const reasoningText = reasoningBullets.length > 0 
+        ? "Here is the reasoning behind this schedule:\n" + reasoningBullets.map(b => "• " + b).join('\n')
+        : "I've restructured it to front-load your deep work.";
+
+    return {
+      text: `I've analyzed your priorities and preferences.\n\n${reasoningText}\n\nHow does this optimized schedule look to you?`,
+      quickReplies: ["Looks perfect!", "I need to change it"],
+      suggestedTasks: finalTasks
+    };
+  }
 
   // Scenario 1: User says they are tired
   if (lowerMsg.includes('tired') || lowerMsg.includes('exhausted')) {
@@ -218,7 +318,8 @@ app.post('/api/coach/chat', async (req: Request, res: Response): Promise<any> =>
       id: 'ai_' + Date.now(),
       role: 'ai',
       text: responseData.text,
-      timestamp: new Date().toISOString()
+      timestamp: new Date().toISOString(),
+      metadata: responseData.suggestedTasks ? { suggestedTasks: responseData.suggestedTasks } : undefined
     };
 
     res.status(200).json({
@@ -229,6 +330,44 @@ app.post('/api/coach/chat', async (req: Request, res: Response): Promise<any> =>
   } catch (err) {
     console.error('Error handling AI chat:', err);
     res.status(500).json({ error: 'Failed to generate coaching response.' });
+  }
+});
+
+// Scheduler Optimization Endpoint
+app.post('/api/scheduler/optimize', async (req: Request, res: Response): Promise<any> => {
+  const { tasks, userId } = req.body;
+  console.log(`[SCHEDULER OPTIMIZE] For User ID: ${userId}`);
+
+  try {
+    // Artificial delay for realism
+    await new Promise(resolve => setTimeout(resolve, 2000));
+
+    const nonNegotiables = tasks.filter((t: any) => t.type === 'non-negotiable');
+    const bonus = tasks.filter((t: any) => t.type === 'bonus');
+
+    let advice = "I've reviewed your plan. ";
+    
+    if (nonNegotiables.length > 3) {
+      advice += "You have a lot of non-negotiables today. Consider demoting one to a bonus task to ensure you hit your P1 priority.";
+    } else if (nonNegotiables.length === 0) {
+      advice += "You haven't set any non-negotiables yet! Pick one core task to ground your focus.";
+    } else {
+      const p1 = nonNegotiables.find((t: any) => t.priority === 'P1');
+      if (p1) {
+        advice += `Your P1 task "${p1.text}" is the perfect anchor for your day. `;
+      } else {
+        advice += "Good start! Try setting a P1 priority for clarity. ";
+      }
+    }
+
+    if (bonus.length > 0) {
+      advice += `I suggest tackling your bonus tasks only after your non-negotiables are completed to protect your energy.`;
+    }
+
+    res.status(200).json({ advice });
+  } catch (err) {
+    console.error('Error during scheduler optimization:', err);
+    res.status(500).json({ error: 'Failed to optimize plan.' });
   }
 });
 
