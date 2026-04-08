@@ -13,6 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import { useAuth } from '@/context/AuthContext';
+import { ProfileTabButton } from '@/components/ui/ProfileTabButton';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -94,8 +95,11 @@ export default function TribeScreen() {
       
       <SafeAreaView style={styles.safeArea}>
         <View style={styles.header}>
-          <Text style={styles.title}>Your Tribe</Text>
-          <Text style={styles.subtitle}>Connect with high-performers like you</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.title}>Your Tribe</Text>
+            <Text style={styles.subtitle}>Connect with high-performers like you</Text>
+          </View>
+          <ProfileTabButton />
         </View>
 
         <FlatList
@@ -126,6 +130,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   header: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
     paddingHorizontal: 24,
     paddingTop: 20,
     marginBottom: 20,
