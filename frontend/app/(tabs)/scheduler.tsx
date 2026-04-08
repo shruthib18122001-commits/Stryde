@@ -113,11 +113,11 @@ export default function SchedulerScreen() {
     <View style={styles.container}>
       <ImageBackground source={bgImageSource} style={StyleSheet.absoluteFillObject} resizeMode="cover" />
       <LinearGradient
-        colors={['rgba(20,30,22,0.1)', 'rgba(10,15,12,0.95)']}
+        colors={['rgba(20,30,22,0.2)', 'rgba(15,25,18,0.65)', 'rgba(10,20,15,0.92)']}
         style={StyleSheet.absoluteFillObject}
       />
 
-      <SafeAreaView style={{ flex: 1 }}>
+      <SafeAreaView style={{ flex: 1 }} edges={['top']}>
         <KeyboardAvoidingView 
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           style={{ flex: 1 }}
@@ -133,14 +133,14 @@ export default function SchedulerScreen() {
             </View>
 
             {/* Section 1: Non-Negotiables */}
-            <View style={[styles.sectionCard, { borderColor: theme.primary + '20' }]}>
-              <Text style={styles.sectionLabel}>1. DECLARE NON-NEGOTIABLE TASKS (P1-P3 Priorities)</Text>
+            <View style={[styles.sectionCard, { borderColor: theme.primary + '40' }]}>
+              <Text style={styles.sectionTitle}>1. Non-negotiable tasks (P1-P3 priorities)</Text>
               
               <View style={styles.inputRow}>
                 <TextInput
                   style={styles.input}
                   placeholder="Task to focus on..."
-                  placeholderTextColor="rgba(255,255,255,0.4)"
+                  placeholderTextColor="rgba(255,255,255,0.5)"
                   value={nnText}
                   onChangeText={setNnText}
                 />
@@ -149,15 +149,15 @@ export default function SchedulerScreen() {
 
               <View style={{ flexDirection: 'row', gap: 12, marginBottom: 12 }}>
                 <TouchableOpacity style={[styles.inputRow, { flex: 1, marginBottom: 0 }]} onPress={() => setActivePicker('nnStart')} activeOpacity={0.7}>
-                  <Ionicons name="time-outline" size={16} color="rgba(255,255,255,0.4)" style={{ marginRight: 6 }} />
-                  <Text style={[styles.input, { lineHeight: 54, color: nnStart ? '#FFF' : 'rgba(255,255,255,0.4)' }]}>
+                  <Ionicons name="time-outline" size={16} color="rgba(255,255,255,0.5)" style={{ marginRight: 6 }} />
+                  <Text style={[styles.input, { lineHeight: 54, color: nnStart ? '#FFF' : 'rgba(255,255,255,0.5)' }]}>
                     {nnStart ? nnStart : 'Start Time'}
                   </Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity style={[styles.inputRow, { flex: 1, marginBottom: 0 }]} onPress={() => setActivePicker('nnEnd')} activeOpacity={0.7}>
-                  <Ionicons name="time-outline" size={16} color="rgba(255,255,255,0.4)" style={{ marginRight: 6 }} />
-                  <Text style={[styles.input, { lineHeight: 54, color: nnEnd ? '#FFF' : 'rgba(255,255,255,0.4)' }]}>
+                  <Ionicons name="time-outline" size={16} color="rgba(255,255,255,0.5)" style={{ marginRight: 6 }} />
+                  <Text style={[styles.input, { lineHeight: 54, color: nnEnd ? '#FFF' : 'rgba(255,255,255,0.5)' }]}>
                     {nnEnd ? nnEnd : 'End Time'}
                   </Text>
                 </TouchableOpacity>
@@ -167,29 +167,33 @@ export default function SchedulerScreen() {
                 {nnPriority} Non-Negotiable ~{nnPriority === 'P1' ? '300' : nnPriority === 'P2' ? '200' : '100'} XP base
               </Text>
 
-              <TouchableOpacity 
-                style={[styles.addButton, { backgroundColor: 'transparent', borderColor: theme.primary }]}
-                onPress={handleAddNN}
-              >
-                <Text style={[styles.addButtonText, { color: theme.primary }]}>ADD NON-NEGOTIABLE</Text>
+              <TouchableOpacity activeOpacity={0.8} onPress={handleAddNN} style={styles.addButtonWrap}>
+                <LinearGradient
+                  colors={['#65A30D', '#4D7C0F']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.addButtonGradient}
+                >
+                  <Text style={styles.addButtonText}>ADD NON-NEGOTIABLE</Text>
+                </LinearGradient>
               </TouchableOpacity>
 
               <View style={styles.progressDots}>
                 {[1, 2, 3, 4, 5, 6, 7].map(i => (
-                  <View key={i} style={[styles.dot, i === 1 && { backgroundColor: theme.primary }]} />
+                  <View key={i} style={[styles.dot, i === 1 && { backgroundColor: '#84CC16' }]} />
                 ))}
               </View>
             </View>
 
             {/* Section 2: Bonus Tasks */}
-            <View style={[styles.sectionCard, { borderColor: theme.primary + '20' }]}>
-              <Text style={styles.sectionLabel}>2. DECLARE BONUS TASKS (P1-P3 Priorities)</Text>
+            <View style={styles.sectionCard}>
+              <Text style={styles.sectionTitle}>2. Bonus tasks (P1-P3 priorities)</Text>
               
               <View style={styles.inputRow}>
                 <TextInput
                   style={styles.input}
                   placeholder="Bonus task..."
-                  placeholderTextColor="rgba(255,255,255,0.4)"
+                  placeholderTextColor="rgba(255,255,255,0.5)"
                   value={bonusText}
                   onChangeText={setBonusText}
                 />
@@ -198,15 +202,15 @@ export default function SchedulerScreen() {
 
               <View style={{ flexDirection: 'row', gap: 12, marginBottom: 12 }}>
                 <TouchableOpacity style={[styles.inputRow, { flex: 1, marginBottom: 0 }]} onPress={() => setActivePicker('bonusStart')} activeOpacity={0.7}>
-                  <Ionicons name="time-outline" size={16} color="rgba(255,255,255,0.4)" style={{ marginRight: 6 }} />
-                  <Text style={[styles.input, { lineHeight: 54, color: bonusStart ? '#FFF' : 'rgba(255,255,255,0.4)' }]}>
+                  <Ionicons name="time-outline" size={16} color="rgba(255,255,255,0.5)" style={{ marginRight: 6 }} />
+                  <Text style={[styles.input, { lineHeight: 54, color: bonusStart ? '#FFF' : 'rgba(255,255,255,0.5)' }]}>
                     {bonusStart ? bonusStart : 'Start Time'}
                   </Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity style={[styles.inputRow, { flex: 1, marginBottom: 0 }]} onPress={() => setActivePicker('bonusEnd')} activeOpacity={0.7}>
-                  <Ionicons name="time-outline" size={16} color="rgba(255,255,255,0.4)" style={{ marginRight: 6 }} />
-                  <Text style={[styles.input, { lineHeight: 54, color: bonusEnd ? '#FFF' : 'rgba(255,255,255,0.4)' }]}>
+                  <Ionicons name="time-outline" size={16} color="rgba(255,255,255,0.5)" style={{ marginRight: 6 }} />
+                  <Text style={[styles.input, { lineHeight: 54, color: bonusEnd ? '#FFF' : 'rgba(255,255,255,0.5)' }]}>
                     {bonusEnd ? bonusEnd : 'End Time'}
                   </Text>
                 </TouchableOpacity>
@@ -216,31 +220,38 @@ export default function SchedulerScreen() {
                 {bonusPriority} Bonus ~{bonusPriority === 'P1' ? '150' : bonusPriority === 'P2' ? '100' : '50'} XP base
               </Text>
 
-              <TouchableOpacity 
-                style={[styles.addButton, { backgroundColor: 'transparent', borderColor: theme.primary }]}
-                onPress={handleAddBonus}
-              >
-                <Text style={[styles.addButtonText, { color: theme.primary }]}>ADD BONUS</Text>
+              <TouchableOpacity activeOpacity={0.8} onPress={handleAddBonus} style={styles.addButtonWrap}>
+                <LinearGradient
+                  colors={['#65A30D', '#4D7C0F']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.addButtonGradient}
+                >
+                  <Text style={styles.addButtonText}>ADD BONUS</Text>
+                </LinearGradient>
               </TouchableOpacity>
 
               <View style={styles.progressDots}>
                 {[1, 2, 3, 4, 5, 6, 7].map(i => (
-                  <View key={i} style={[styles.dot, i === 1 && { backgroundColor: theme.primary }]} />
+                  <View key={i} style={[styles.dot, i === 1 && { backgroundColor: '#84CC16' }]} />
                 ))}
               </View>
             </View>
 
             {/* AI Optimization Prompt */}
-            <TouchableOpacity 
-              style={styles.aiPrompt}
+            <TouchableOpacity
+              style={[styles.sectionCard, styles.aiPromptCard, { borderColor: theme.primary + '40' }]}
               onPress={handleOptimize}
               disabled={isOptimizing}
+              activeOpacity={0.8}
             >
               {isOptimizing ? (
-                <ActivityIndicator size="small" color="rgba(255,255,255,0.6)" />
+                <ActivityIndicator size="small" color="#D9F99D" />
               ) : (
                 <View style={styles.aiPromptContent}>
-                  <Ionicons name="bulb-outline" size={20} color="rgba(255,255,255,0.6)" />
+                  <LinearGradient colors={['#3F523C', '#2A3628']} style={styles.aiPromptIconBox}>
+                    <Ionicons name="bulb-outline" size={20} color="#86EFAC" />
+                  </LinearGradient>
                   <Text style={styles.aiPromptText}>Do you want AI to optimize the plan?</Text>
                 </View>
               )}
@@ -298,49 +309,53 @@ const styles = StyleSheet.create({
     backgroundColor: '#0A0F0D',
   },
   scrollContent: {
-    padding: 16,
+    paddingHorizontal: 20,
+    paddingTop: 10,
     paddingBottom: 40,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    marginBottom: 32,
+    marginBottom: 24,
   },
   greeting: {
     color: '#FFF',
-    fontSize: 20,
-    fontWeight: '600',
-    opacity: 0.9,
+    fontSize: 22,
+    fontWeight: '800',
+    letterSpacing: -0.5,
   },
   title: {
     color: '#FFF',
-    fontSize: 28,
+    fontSize: 20,
     fontWeight: '800',
-    marginTop: 4,
+    marginTop: 2,
+    letterSpacing: 0.5,
   },
   sectionCard: {
-    backgroundColor: 'rgba(15, 22, 18, 0.7)',
-    borderRadius: 24,
-    padding: 16,
+    backgroundColor: 'rgba(15, 22, 18, 0.5)',
     borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.06)',
+    borderRadius: 18,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
     marginBottom: 20,
   },
-  sectionLabel: {
-    color: 'rgba(255,255,255,0.6)',
-    fontSize: 12,
-    fontWeight: '700',
+  sectionTitle: {
+    color: '#FFF',
+    fontSize: 20,
+    fontWeight: '800',
     marginBottom: 16,
     letterSpacing: 0.5,
   },
   inputRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderRadius: 16,
+    backgroundColor: 'rgba(31, 41, 35, 0.55)',
+    borderRadius: 12,
     paddingLeft: 12,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
+    borderColor: '#4A5B45',
   },
   input: {
     flex: 1,
@@ -348,12 +363,14 @@ const styles = StyleSheet.create({
     minWidth: 0,
     color: '#FFF',
     fontSize: 14,
+    fontWeight: '800',
     height: 54,
+    letterSpacing: -0.2,
   },
   priorityContainer: {
     flexDirection: 'row',
     borderLeftWidth: 1,
-    borderLeftColor: 'rgba(255,255,255,0.1)',
+    borderLeftColor: '#4A5B45',
     height: 54,
     alignItems: 'center',
     paddingHorizontal: 4,
@@ -368,26 +385,37 @@ const styles = StyleSheet.create({
     marginHorizontal: 1,
   },
   priorityText: {
-    color: 'rgba(255,255,255,0.4)',
+    color: 'rgba(255,255,255,0.45)',
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '800',
+    letterSpacing: 0.5,
   },
   xpTip: {
-    color: 'rgba(255,255,255,0.4)',
-    fontSize: 13,
+    color: 'rgba(255,255,255,0.5)',
+    fontSize: 12,
     fontWeight: '600',
     marginBottom: 16,
   },
-  addButton: {
+  addButtonWrap: {
+    marginBottom: 20,
+    width: '100%',
+  },
+  addButtonGradient: {
+    width: '100%',
     height: 54,
-    borderRadius: 16,
-    borderWidth: 1,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 20,
+    borderWidth: 1,
+    borderColor: '#4ADE80',
+    shadowColor: '#84CC16',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.4,
+    shadowRadius: 5,
   },
   addButtonText: {
-    fontSize: 15,
+    color: '#D9F99D',
+    fontSize: 14,
     fontWeight: '800',
     letterSpacing: 0.5,
   },
@@ -402,40 +430,51 @@ const styles = StyleSheet.create({
     borderRadius: 3,
     backgroundColor: 'rgba(255,255,255,0.2)',
   },
-  aiPrompt: {
+  aiPromptCard: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 16,
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderRadius: 20,
-    marginTop: 10,
+    marginTop: 8,
+    minHeight: 68,
+  },
+  aiPromptIconBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 14,
+    borderWidth: 1,
+    borderColor: '#4A5B45',
   },
   aiPromptContent: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    justifyContent: 'center',
   },
   aiPromptText: {
-    color: 'rgba(255,255,255,0.6)',
-    fontSize: 15,
-    fontWeight: '600',
+    color: '#FFF',
+    fontSize: 14,
+    fontWeight: '800',
+    letterSpacing: -0.2,
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
+    backgroundColor: 'rgba(0,0,0,0.55)',
     justifyContent: 'flex-end',
   },
   timePickerCard: {
-    backgroundColor: '#1E293B',
+    backgroundColor: 'rgba(15, 22, 18, 0.98)',
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255, 255, 255, 0.08)',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    padding: 24,
+    padding: 20,
     paddingBottom: 40,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: -5 },
-    shadowOpacity: 0.3,
-    shadowRadius: 10,
+    shadowOffset: { width: 0, height: -8 },
+    shadowOpacity: 0.5,
+    shadowRadius: 16,
   },
   timePickerTitle: {
     color: '#FFF',
@@ -443,11 +482,13 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   timeSlotBtn: {
-    backgroundColor: 'rgba(255,255,255,0.05)',
+    backgroundColor: 'rgba(15, 22, 18, 0.5)',
     paddingVertical: 14,
-    borderRadius: 12,
+    borderRadius: 18,
     marginBottom: 8,
     alignItems: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.06)',
   },
   timeSlotText: {
     color: '#FFF',
