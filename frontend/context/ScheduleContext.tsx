@@ -25,6 +25,7 @@ interface ScheduleContextType {
 }
 
 const ScheduleContext = createContext<ScheduleContextType | undefined>(undefined);
+const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL || 'http://localhost:3000';
 
 export const ScheduleProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [tasks, setTasksState] = useState<Task[]>([]);
@@ -124,7 +125,7 @@ export const ScheduleProvider: React.FC<{ children: ReactNode }> = ({ children }
 
   const optimizePlan = async () => {
     try {
-      const response = await fetch('http://192.168.1.123:3000/api/scheduler/optimize', {
+      const response = await fetch(`${API_BASE_URL}/api/scheduler/optimize`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ 

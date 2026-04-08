@@ -37,9 +37,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     checkSession();
   }, []);
 
-  // Note: If you test on a physical device with Expo Go, 
-  // you must change 'localhost' to your computer's local IP address (e.g. 192.168.X.X)
-  const API_URL = 'http://192.168.1.123:3000/api/auth';
+  const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL || 'http://localhost:3000';
+  const API_URL = `${API_BASE_URL}/api/auth`;
 
   const login = async (email: string, password?: string) => {
     setIsLoading(true);
