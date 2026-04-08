@@ -187,7 +187,7 @@ export default function LevelsScreen() {
         style={StyleSheet.absoluteFillObject}
       />
       <SafeAreaView style={{ flex: 1, backgroundColor: 'transparent' }}>
-      <TopHeader />
+      <TopHeader showProfile />
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20 }}>
 
         {/* Header */}

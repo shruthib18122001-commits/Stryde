@@ -3,13 +3,16 @@ import { View, Text, StyleSheet, TouchableOpacity, Platform } from 'react-native
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useNavigation } from 'expo-router';
 import { useAppTheme } from '@/hooks/use-app-theme';
+import { ProfileTabButton } from '@/components/ui/ProfileTabButton';
 
 interface TopHeaderProps {
   title?: string;
   showBack?: boolean;
+  /** When true, shows profile entry in the top-right (main tab screens only). */
+  showProfile?: boolean;
 }
 
-export function TopHeader({ title, showBack = true }: TopHeaderProps) {
+export function TopHeader({ title, showBack = true, showProfile = false }: TopHeaderProps) {
   const router = useRouter();
   const navigation = useNavigation();
   const theme = useAppTheme();
@@ -44,15 +47,24 @@ export function TopHeader({ title, showBack = true }: TopHeaderProps) {
           )}
         </TouchableOpacity>
       )}
-      {title && (
+      {title ? (
         <View style={styles.titleContainer}>
           <Text style={[styles.title, { color: theme.text }]} numberOfLines={1}>
             {title}
           </Text>
         </View>
+      ) : showProfile ? (
+        <View style={styles.flexSpacer} />
+      ) : (
+        showBack && <View style={styles.spacer} />
       )}
-      {/* Spacer to balance the layout if title is centered */}
-      {showBack && <View style={styles.spacer} />}
+      {showProfile ? (
+        <View style={styles.rightSlot}>
+          <ProfileTabButton />
+        </View>
+      ) : title && showBack ? (
+        <View style={styles.spacer} />
+      ) : null}
     </View>
   );
 }
@@ -86,5 +98,13 @@ const styles = StyleSheet.create({
   },
   spacer: {
     width: 60, // Approximate width of the back button to center title
+  },
+  flexSpacer: {
+    flex: 1,
+  },
+  rightSlot: {
+    width: 60,
+    alignItems: 'flex-end',
+    justifyContent: 'center',
   },
 });

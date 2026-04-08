@@ -20,6 +20,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useSchedule, Priority } from '@/context/ScheduleContext';
 import { useCoach } from '@/context/CoachContext';
 import { LinearGradient } from 'expo-linear-gradient';
+import { ProfileTabButton } from '@/components/ui/ProfileTabButton';
 
 const generateTimeSlots = () => {
   const slots = [];
@@ -124,8 +125,11 @@ export default function SchedulerScreen() {
           <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
             {/* Header Area */}
             <View style={styles.header}>
-              <Text style={styles.greeting}>Good morning, {firstName}</Text>
-              <Text style={styles.title}>Schedule Your Focus</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.greeting}>Good morning, {firstName}</Text>
+                <Text style={styles.title}>Schedule Your Focus</Text>
+              </View>
+              <ProfileTabButton />
             </View>
 
             {/* Section 1: Non-Negotiables */}
@@ -298,7 +302,8 @@ const styles = StyleSheet.create({
     paddingBottom: 40,
   },
   header: {
-    alignItems: 'center',
+    flexDirection: 'row',
+    alignItems: 'flex-start',
     marginBottom: 32,
   },
   greeting: {

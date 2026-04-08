@@ -15,6 +15,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useSchedule, Task as ScheduleTask } from '@/context/ScheduleContext';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import { LinearGradient } from 'expo-linear-gradient';
+import { ProfileTabButton } from '@/components/ui/ProfileTabButton';
 
 function getGreeting() {
   const h = new Date().getHours();
@@ -103,12 +104,15 @@ export default function HomeScreen() {
       <SafeAreaView edges={['top']} style={{ flex: 1 }}>
         <ScrollView showsVerticalScrollIndicator={false} bounces={true}>
 
-          {/* ── Greeting Top Left ── */}
+          {/* ── Greeting Top Left + Profile ── */}
           <View style={st.topLine}>
-            <Text style={st.greeting}>
-              {getGreeting()}, {firstName}
-            </Text>
-            <Text style={st.date}>{getFormattedDate()}</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={st.greeting}>
+                {getGreeting()}, {firstName}
+              </Text>
+              <Text style={st.date}>{getFormattedDate()}</Text>
+            </View>
+            <ProfileTabButton />
           </View>
 
           {/* ── Centered Hero Avatar ── */}
@@ -323,6 +327,8 @@ export default function HomeScreen() {
 const st = StyleSheet.create({
   // Top Line Log
   topLine: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
     paddingHorizontal: 24,
     paddingTop: 10,
   },
