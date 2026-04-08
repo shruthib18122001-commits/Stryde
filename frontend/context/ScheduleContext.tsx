@@ -124,7 +124,7 @@ export const ScheduleProvider: React.FC<{ children: ReactNode }> = ({ children }
 
   const optimizePlan = async () => {
     try {
-      const response = await fetch('https://d2c5952178c347.lhr.life/api/scheduler/optimize', {
+      const response = await fetch('http://localhost:3000/api/scheduler/optimize', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ 

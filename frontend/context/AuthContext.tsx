@@ -39,7 +39,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // Note: If you test on a physical device with Expo Go, 
   // you must change 'localhost' to your computer's local IP address (e.g. 192.168.X.X)
-  const API_URL = 'https://d2c5952178c347.lhr.life/api/auth';
+  const API_URL = 'http://localhost:3000/api/auth';
 
   const login = async (email: string, password?: string) => {
     setIsLoading(true);
