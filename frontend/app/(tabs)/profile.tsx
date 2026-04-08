@@ -67,10 +67,17 @@ export default function ProfileScreen() {
       <SafeAreaView edges={['top']} style={{ flex: 1 }}>
         <ScrollView showsVerticalScrollIndicator={false} bounces={false}>
 
-          {/* ── Header: Back + Avatar + Info ── */}
+          {/* ── Header: Back + Settings ── */}
           <View style={st.topBar}>
             <TouchableOpacity onPress={() => router.back()} style={st.backBtn}>
               <Ionicons name="arrow-back" size={22} color="#FFF" />
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => router.push('/settings')}
+              style={st.backBtn}
+              accessibilityLabel="Open settings"
+            >
+              <Ionicons name="settings-outline" size={22} color="#FFF" />
             </TouchableOpacity>
           </View>
 
@@ -145,12 +152,16 @@ export default function ProfileScreen() {
           <Text style={st.sectionTitle}>Settings</Text>
           <View style={[st.glassCard, { marginHorizontal: 20 }]}>
             {[
-              { icon: 'settings-outline' as const, label: 'Notification Settings' },
-              { icon: 'disc-outline' as const, label: 'Manage Habits' },
-              { icon: 'ribbon-outline' as const, label: 'Privacy & Data' },
+              { icon: 'settings-outline' as const, label: 'App Settings', href: '/settings' as const },
+              { icon: 'disc-outline' as const, label: 'Manage Habits', href: '/settings' as const },
+              { icon: 'ribbon-outline' as const, label: 'Privacy & Data', href: '/settings' as const },
             ].map((row, i, arr) => (
               <View key={row.label}>
-                <TouchableOpacity style={st.settingsRow} activeOpacity={0.6}>
+                <TouchableOpacity
+                  style={st.settingsRow}
+                  activeOpacity={0.6}
+                  onPress={() => router.push(row.href)}
+                >
                   <Ionicons name={row.icon} size={20} color="rgba(255,255,255,0.6)" style={{ marginRight: 14 }} />
                   <Text style={st.settingsLabel}>{row.label}</Text>
                   <Ionicons name="chevron-forward" size={16} color="rgba(255,255,255,0.25)" />
@@ -174,6 +185,9 @@ export default function ProfileScreen() {
 
 const st = StyleSheet.create({
   topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: 20,
     paddingTop: 10,
     paddingBottom: 4,
