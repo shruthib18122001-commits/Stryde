@@ -30,7 +30,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 const { height: SCREEN_HEIGHT, width: SCREEN_WIDTH } = Dimensions.get('window');
-const API_URL = 'http://localhost:3000/api/coach/chat';
+const API_URL = 'http://192.168.1.123:3000/api/coach/chat';
 
 type Message = {
   id: string;

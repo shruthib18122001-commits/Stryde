@@ -1,17 +1,37 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, KeyboardAvoidingView, Platform, Alert } from 'react-native';
+import { View, Text, StyleSheet, KeyboardAvoidingView, Platform, Dimensions, ImageBackground, TouchableOpacity, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { PrimaryButton } from '@/components/ui/PrimaryButton';
-import { CustomInput } from '@/components/ui/CustomInput';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
 import { TopHeader } from '@/components/ui/TopHeader';
 import { Toast } from '@/components/ui/Toast';
-import { useAppTheme } from '@/hooks/use-app-theme';
 import { useAuth } from '@/context/AuthContext';
+
+const { height, width } = Dimensions.get('window');
+
+// Embedded custom glass-native input purely for this visual environment
+const GlassInput = ({ label, icon, ...props }: any) => {
+  const [isFocused, setIsFocused] = useState(false);
+  return (
+    <View style={styles.inputContainer}>
+      <Text style={styles.inputLabel}>{label}</Text>
+      <View style={[styles.inputWrapper, isFocused && styles.inputWrapperFocused]}>
+        <Ionicons name={icon} size={20} color={isFocused ? '#FFFFFF' : 'rgba(255,255,255,0.4)'} style={{ marginRight: 12 }} />
+        <TextInput
+          style={styles.input}
+          placeholderTextColor="rgba(255,255,255,0.3)"
+          onFocus={() => setIsFocused(true)}
+          onBlur={() => setIsFocused(false)}
+          {...props}
+        />
+      </View>
+    </View>
+  );
+};
 
 export default function LoginScreen() {
   const router = useRouter();
-  const theme = useAppTheme();
   const { login, isLoading } = useAuth();
 
   const [email, setEmail] = useState('');
@@ -35,52 +55,78 @@ export default function LoginScreen() {
     try {
       await login(email, password);
       showToast('Logged in successfully!', 'success');
-      // After login, the RootLayout will automatically redirect to (tabs)
+      // RootLayout handles redirection
     } catch (e: any) {
       showToast(e.message || 'Incorrect email or password.');
     }
   };
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
-      <TopHeader />
-      <KeyboardAvoidingView 
-        style={styles.keyboardView} 
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      >
-        <View style={styles.header}>
-          <Text style={[styles.title, { color: theme.primary }]}>Welcome back</Text>
-          <Text style={[styles.subtitle, { color: theme.icon }]}>
-            Log in to continue your journey
-          </Text>
-        </View>
+    <View style={styles.container}>
+      <ImageBackground 
+        source={require('@/assets/images/header-bg.png')} 
+        style={StyleSheet.absoluteFillObject}
+        resizeMode="cover"
+      />
+      <LinearGradient
+        colors={['rgba(15,20,30,0.3)', 'rgba(5,10,20,0.85)']}
+        style={StyleSheet.absoluteFillObject}
+      />
 
-        <View style={styles.form}>
-          <CustomInput
-            label="Email address"
-            placeholder="your@email.com"
-            keyboardType="email-address"
-            autoCapitalize="none"
-            value={email}
-            onChangeText={setEmail}
-          />
-          <CustomInput
-            label="Password"
-            placeholder="••••••••"
-            secureTextEntry
-            value={password}
-            onChangeText={setPassword}
-          />
-        </View>
+      <SafeAreaView style={styles.safeArea}>
+        <TopHeader />
+        
+        <KeyboardAvoidingView 
+          style={styles.keyboardView} 
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        >
+          <View style={styles.glassCard}>
+            
+            <View style={styles.header}>
+              <Text style={styles.title}>Welcome back</Text>
+              <Text style={styles.subtitle}>Log in to continue your journey</Text>
+            </View>
 
-        <View style={styles.footer}>
-          <PrimaryButton
-            title={isLoading ? "Logging in..." : "Login"}
-            onPress={handleLogin}
-            disabled={isLoading}
-          />
-        </View>
-      </KeyboardAvoidingView>
+            <View style={styles.form}>
+              <GlassInput
+                label="Email address"
+                icon="mail-outline"
+                placeholder="your@email.com"
+                keyboardType="email-address"
+                autoCapitalize="none"
+                value={email}
+                onChangeText={setEmail}
+              />
+              <GlassInput
+                label="Password"
+                icon="lock-closed-outline"
+                placeholder="••••••••"
+                secureTextEntry
+                value={password}
+                onChangeText={setPassword}
+              />
+            </View>
+
+            <View style={{ flex: 1 }} />
+
+            <View style={styles.footer}>
+              <TouchableOpacity onPress={handleLogin} activeOpacity={0.8} style={styles.buttonSpacing} disabled={isLoading}>
+                <LinearGradient
+                  colors={['#8C9EFF', '#6254D1']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.primaryButtonGradient}
+                >
+                  <View style={styles.buttonReflection} />
+                  <Text style={styles.primaryButtonText}>{isLoading ? "Logging in..." : "Login"}</Text>
+                  {!isLoading && <Ionicons name="arrow-forward" size={20} color="#FFFFFF" style={{ marginLeft: 6 }} />}
+                </LinearGradient>
+              </TouchableOpacity>
+            </View>
+
+          </View>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
 
       <Toast 
         visible={toastVisible} 
@@ -88,38 +134,122 @@ export default function LoginScreen() {
         type={toastType} 
         onClose={() => setToastVisible(false)} 
       />
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: '#1E1E1E',
+  },
+  safeArea: {
+    flex: 1,
   },
   keyboardView: {
     flex: 1,
+    width: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  glassCard: {
+    flex: 1,
+    width: width * 0.92,
+    marginVertical: 20, // Match the massive landing screen proportions
+    backgroundColor: 'rgba(255, 255, 255, 0.03)', 
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.15)',
+    borderRadius: 36,
+    paddingHorizontal: 20,
+    paddingTop: 50,
+    paddingBottom: 40,
   },
   header: {
-    paddingHorizontal: 24,
-    paddingTop: 8,
-    marginBottom: 32,
+    alignItems: 'center',
+    width: '100%',
+    marginBottom: 40,
   },
   title: {
-    fontSize: 32,
+    fontSize: 42,
     fontWeight: '800',
-    marginBottom: 8,
+    color: '#FFFFFF',
+    marginBottom: 12,
+    letterSpacing: 0.5,
   },
   subtitle: {
-    fontSize: 16,
-    lineHeight: 24,
+    fontSize: 18,
+    textAlign: 'center',
+    lineHeight: 26,
+    color: 'rgba(255,255,255,0.85)',
   },
   form: {
+    width: '100%',
+  },
+  inputContainer: {
+    marginBottom: 24,
+    width: '100%',
+  },
+  inputLabel: {
+    color: 'rgba(255,255,255,0.9)',
+    fontSize: 14,
+    fontWeight: '600',
+    marginBottom: 8,
+    paddingLeft: 4,
+  },
+  inputWrapper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0,0,0,0.3)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.1)',
+    borderRadius: 16,
+    paddingHorizontal: 16,
+    height: 58,
+  },
+  inputWrapperFocused: {
+    borderColor: 'rgba(140, 158, 255, 0.6)',
+    backgroundColor: 'rgba(0,0,0,0.4)',
+  },
+  input: {
     flex: 1,
-    paddingHorizontal: 24,
+    color: '#FFFFFF',
+    fontSize: 16,
   },
   footer: {
-    paddingHorizontal: 24,
-    paddingBottom: 40,
-    paddingTop: 16,
+    width: '100%',
+    alignItems: 'center',
+  },
+  buttonSpacing: {
+    width: '100%',
+    shadowColor: '#8C9EFF',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.4,
+    shadowRadius: 12,
+    elevation: 6,
+  },
+  primaryButtonGradient: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 18,
+    borderRadius: 24,
+    position: 'relative',
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(0,0,0,0.2)',
+  },
+  buttonReflection: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 1,
+    backgroundColor: 'rgba(255,255,255,0.6)',
+  },
+  primaryButtonText: {
+    color: '#FFFFFF',
+    fontSize: 20,
+    fontWeight: '700',
   },
 });

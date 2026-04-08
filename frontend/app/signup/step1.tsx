@@ -1,15 +1,15 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, KeyboardAvoidingView, Platform, ScrollView, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, KeyboardAvoidingView, Platform, ScrollView, TouchableOpacity, Dimensions, ImageBackground, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { PrimaryButton } from '@/components/ui/PrimaryButton';
-import { CustomInput } from '@/components/ui/CustomInput';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
 import { ProgressBar } from '@/components/ui/ProgressBar';
 import { TopHeader } from '@/components/ui/TopHeader';
 import { Toast } from '@/components/ui/Toast';
-import { Colors } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
-import { Ionicons } from '@expo/vector-icons';
+
+const { height, width } = Dimensions.get('window');
 
 type Gender = 'female' | 'male';
 
@@ -18,9 +18,28 @@ const GENDER_OPTIONS: { id: Gender; label: string; icon: keyof typeof Ionicons.g
   { id: 'male', label: 'Male', icon: 'male', color: '#438EA3' },
 ];
 
+// Embedded custom glass-native input purely for this visual environment
+const GlassInput = ({ label, icon, ...props }: any) => {
+  const [isFocused, setIsFocused] = useState(false);
+  return (
+    <View style={styles.inputContainer}>
+      <Text style={styles.inputLabel}>{label}</Text>
+      <View style={[styles.inputWrapper, isFocused && styles.inputWrapperFocused]}>
+        {icon && <Ionicons name={icon} size={20} color={isFocused ? '#FFFFFF' : 'rgba(255,255,255,0.4)'} style={{ marginRight: 12 }} />}
+        <TextInput
+          style={styles.input}
+          placeholderTextColor="rgba(255,255,255,0.3)"
+          onFocus={() => setIsFocused(true)}
+          onBlur={() => setIsFocused(false)}
+          {...props}
+        />
+      </View>
+    </View>
+  );
+};
+
 export default function SignupStep1() {
   const router = useRouter();
-  const theme = Colors.default; // Use the default neutral theme for the signup screen (no user session yet)
   const { signup, isLoading } = useAuth();
 
   const [name, setName] = useState('');
@@ -43,7 +62,7 @@ export default function SignupStep1() {
     if (!email) { showToast('Please enter your email address.'); return; }
     if (!password) { showToast('Please create a password.'); return; }
     if (!age) { showToast('Please enter your age.'); return; }
-    if (!gender) { showToast('Please select your gender to personalise your experience.'); return; }
+    if (!gender) { showToast('Please select your gender.'); return; }
 
     try {
       await signup({ name, email, password, gender });
@@ -54,105 +73,132 @@ export default function SignupStep1() {
   };
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
-      <TopHeader />
-      <KeyboardAvoidingView 
-        style={styles.keyboardView} 
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      >
-        <ScrollView contentContainerStyle={styles.scrollContent} bounces={false} showsVerticalScrollIndicator={false}>
-          <View style={styles.topBar}>
-            <ProgressBar currentStep={1} totalSteps={4} />
-          </View>
+    <View style={styles.container}>
+      <ImageBackground 
+        source={require('@/assets/images/header-bg.png')} 
+        style={StyleSheet.absoluteFillObject}
+        resizeMode="cover"
+      />
+      <LinearGradient
+        colors={['rgba(15,20,30,0.3)', 'rgba(5,10,20,0.85)']}
+        style={StyleSheet.absoluteFillObject}
+      />
 
-          <View style={styles.header}>
-            <Text style={[styles.title, { color: theme.primary }]}>Let's get to know you</Text>
-            <Text style={[styles.subtitle, { color: theme.icon }]}>
-              Your journey to consistency starts here
-            </Text>
-          </View>
-
-          <View style={styles.form}>
-            <CustomInput
-              label="What's your name?"
-              placeholder="Enter your name"
-              autoCapitalize="words"
-              value={name}
-              onChangeText={setName}
-            />
-            <CustomInput
-              label="Email address"
-              placeholder="your@email.com"
-              keyboardType="email-address"
-              autoCapitalize="none"
-              value={email}
-              onChangeText={setEmail}
-            />
-            <CustomInput
-              label="Create a password"
-              placeholder="••••••••"
-              secureTextEntry
-              value={password}
-              onChangeText={setPassword}
-            />
-            <CustomInput
-              label="Your age"
-              placeholder="25"
-              keyboardType="number-pad"
-              value={age}
-              onChangeText={setAge}
-            />
-
-            {/* Gender Selector */}
-            <View style={styles.genderSection}>
-              <Text style={[styles.genderLabel, { color: theme.text }]}>I identify as</Text>
-              <View style={styles.genderRow}>
-                {GENDER_OPTIONS.map((option) => {
-                  const isSelected = gender === option.id;
-                  return (
-                    <TouchableOpacity
-                      key={option.id}
-                      activeOpacity={0.8}
-                      style={[
-                        styles.genderCard,
-                        {
-                          backgroundColor: isSelected ? option.color : theme.secondary,
-                          borderColor: isSelected ? option.color : theme.border,
-                          borderWidth: isSelected ? 2 : 1,
-                          flex: 1,
-                        }
-                      ]}
-                      onPress={() => setGender(option.id)}
-                    >
-                      <Ionicons
-                        name={option.icon}
-                        size={22}
-                        color={isSelected ? '#FFFFFF' : option.color}
-                        style={styles.genderIcon}
-                      />
-                      <Text style={[
-                        styles.genderText,
-                        { color: isSelected ? '#FFFFFF' : theme.text }
-                      ]}>
-                        {option.label}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
+      <SafeAreaView style={styles.safeArea}>
+        <TopHeader />
+        
+        <KeyboardAvoidingView 
+          style={styles.keyboardView} 
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        >
+          <View style={styles.glassCard}>
+            <ScrollView contentContainerStyle={styles.scrollContent} bounces={false} showsVerticalScrollIndicator={false}>
+              
+              <View style={styles.topBar}>
+                {/* Override the default ProgressBar color inline or rely on its own transparent background if coded decently. We'll leave it simple. */}
+                <ProgressBar currentStep={1} totalSteps={4} />
               </View>
-            </View>
-          </View>
-        </ScrollView>
 
-        <View style={styles.footer}>
-          <PrimaryButton
-            title={isLoading ? "Creating account..." : "Continue"}
-            showArrow={!isLoading}
-            onPress={handleContinue}
-            disabled={isLoading}
-          />
-        </View>
-      </KeyboardAvoidingView>
+              <View style={styles.header}>
+                <Text style={styles.title}>Let's get to know you</Text>
+                <Text style={styles.subtitle}>Your journey to consistency starts here</Text>
+              </View>
+
+              <View style={styles.form}>
+                <GlassInput
+                  label="What's your name?"
+                  icon="person-outline"
+                  placeholder="Enter your name"
+                  autoCapitalize="words"
+                  value={name}
+                  onChangeText={setName}
+                />
+                <GlassInput
+                  label="Email address"
+                  icon="mail-outline"
+                  placeholder="your@email.com"
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  value={email}
+                  onChangeText={setEmail}
+                />
+                <GlassInput
+                  label="Create a password"
+                  icon="lock-closed-outline"
+                  placeholder="••••••••"
+                  secureTextEntry
+                  value={password}
+                  onChangeText={setPassword}
+                />
+                <GlassInput
+                  label="Your age"
+                  icon="calendar-outline"
+                  placeholder="25"
+                  keyboardType="number-pad"
+                  value={age}
+                  onChangeText={setAge}
+                />
+
+                {/* Glass Gender Selector */}
+                <View style={styles.genderSection}>
+                  <Text style={styles.inputLabel}>I identify as</Text>
+                  <View style={styles.genderRow}>
+                    {GENDER_OPTIONS.map((option) => {
+                      const isSelected = gender === option.id;
+                      return (
+                        <TouchableOpacity
+                          key={option.id}
+                          activeOpacity={0.8}
+                          style={[
+                            styles.genderCard,
+                            isSelected ? styles.genderCardSelected : styles.genderCardUnselected
+                          ]}
+                          onPress={() => setGender(option.id)}
+                        >
+                          {isSelected && (
+                            <LinearGradient 
+                              colors={['rgba(255,255,255,0.1)', 'rgba(140, 158, 255, 0.2)']} 
+                              style={StyleSheet.absoluteFillObject} 
+                            />
+                          )}
+                          <Ionicons
+                            name={option.icon}
+                            size={28}
+                            color={isSelected ? '#FFFFFF' : 'rgba(255,255,255,0.4)'}
+                            style={styles.genderIcon}
+                          />
+                          <Text style={[
+                            styles.genderText,
+                            { color: isSelected ? '#FFFFFF' : 'rgba(255,255,255,0.5)' }
+                          ]}>
+                            {option.label}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </View>
+              </View>
+
+              <View style={styles.footer}>
+                <TouchableOpacity onPress={handleContinue} activeOpacity={0.8} style={styles.buttonSpacing} disabled={isLoading}>
+                  <LinearGradient
+                    colors={['#8C9EFF', '#6254D1']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={styles.primaryButtonGradient}
+                  >
+                    <View style={styles.buttonReflection} />
+                    <Text style={styles.primaryButtonText}>{isLoading ? "Creating account..." : "Continue"}</Text>
+                    {!isLoading && <Ionicons name="arrow-forward" size={20} color="#FFFFFF" style={{ marginLeft: 6 }} />}
+                  </LinearGradient>
+                </TouchableOpacity>
+              </View>
+
+            </ScrollView>
+          </View>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
       
       <Toast 
         visible={toastVisible} 
@@ -160,73 +206,161 @@ export default function SignupStep1() {
         type={toastType} 
         onClose={() => setToastVisible(false)} 
       />
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  keyboardView: { flex: 1 },
+  container: { flex: 1, backgroundColor: '#1E1E1E' },
+  safeArea: { flex: 1 },
+  keyboardView: {
+    flex: 1,
+    width: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  glassCard: {
+    flex: 1,
+    width: width * 0.92,
+    marginVertical: 20,
+    backgroundColor: 'rgba(255, 255, 255, 0.03)', 
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.15)',
+    borderRadius: 36,
+    overflow: 'hidden',
+  },
   scrollContent: {
     flexGrow: 1,
+    paddingHorizontal: 20,
+    paddingTop: 30,
     paddingBottom: 40,
+    justifyContent: 'center',
   },
   topBar: {
     alignItems: 'center',
-    paddingHorizontal: 24,
-    paddingTop: 8,
-    marginBottom: 16,
+    marginBottom: 20,
   },
   header: {
-    paddingHorizontal: 24,
-    marginBottom: 32,
     alignItems: 'center',
+    marginBottom: 32,
   },
   title: {
-    fontSize: 32,
+    fontSize: 36,
     fontWeight: '800',
-    marginBottom: 8,
+    color: '#FFFFFF',
+    marginBottom: 10,
     textAlign: 'center',
+    letterSpacing: 0.5,
   },
   subtitle: {
     fontSize: 16,
     lineHeight: 24,
     textAlign: 'center',
+    color: 'rgba(255,255,255,0.85)',
   },
   form: {
-    paddingHorizontal: 24,
+    width: '100%',
+  },
+  inputContainer: {
+    marginBottom: 20,
+    width: '100%',
+  },
+  inputLabel: {
+    color: 'rgba(255,255,255,0.9)',
+    fontSize: 14,
+    fontWeight: '600',
+    marginBottom: 8,
+    paddingLeft: 4,
+  },
+  inputWrapper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0,0,0,0.3)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.1)',
+    borderRadius: 16,
+    paddingHorizontal: 16,
+    height: 58,
+  },
+  inputWrapperFocused: {
+    borderColor: 'rgba(140, 158, 255, 0.6)',
+    backgroundColor: 'rgba(0,0,0,0.4)',
+  },
+  input: {
+    flex: 1,
+    color: '#FFFFFF',
+    fontSize: 16,
   },
   genderSection: {
     marginBottom: 20,
-  },
-  genderLabel: {
-    fontSize: 14,
-    fontWeight: '600',
-    marginBottom: 12,
+    marginTop: 10,
   },
   genderRow: {
     flexDirection: 'row',
-    gap: 10,
+    gap: 12,
   },
   genderCard: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 16,
-    paddingHorizontal: 8,
-    borderRadius: 14,
-    minHeight: 74,
+    paddingVertical: 20,
+    borderRadius: 16,
+    borderWidth: 1,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  genderCardUnselected: {
+    backgroundColor: 'rgba(0,0,0,0.3)',
+    borderColor: 'rgba(255,255,255,0.1)',
+  },
+  genderCardSelected: {
+    backgroundColor: 'transparent',
+    borderColor: 'rgba(140, 158, 255, 0.6)',
   },
   genderIcon: {
-    marginBottom: 6,
+    marginBottom: 8,
   },
   genderText: {
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '600',
     textAlign: 'center',
   },
   footer: {
-    paddingHorizontal: 24,
-    paddingBottom: 40,
-    paddingTop: 16,
+    width: '100%',
+    alignItems: 'center',
+    marginTop: 20,
+  },
+  buttonSpacing: {
+    width: '100%',
+    shadowColor: '#8C9EFF',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.4,
+    shadowRadius: 12,
+    elevation: 6,
+  },
+  primaryButtonGradient: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 18,
+    borderRadius: 24,
+    position: 'relative',
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(0,0,0,0.2)',
+  },
+  buttonReflection: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 1,
+    backgroundColor: 'rgba(255,255,255,0.6)',
+  },
+  primaryButtonText: {
+    color: '#FFFFFF',
+    fontSize: 18,
+    fontWeight: '700',
   },
 });
