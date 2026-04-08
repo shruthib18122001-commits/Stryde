@@ -186,41 +186,37 @@ export default function LevelsScreen() {
         colors={['rgba(20,30,22,0.2)', 'rgba(15,25,18,0.65)', 'rgba(10,20,15,0.92)']}
         style={StyleSheet.absoluteFillObject}
       />
-      <SafeAreaView style={{ flex: 1, backgroundColor: 'transparent' }}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: 'transparent' }} edges={['top']}>
       <TopHeader showProfile />
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20 }}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={st.scrollContent}>
 
         {/* Header */}
-        <View style={{ paddingTop: 12, marginBottom: 24 }}>
-          <Text style={[st.title, { color: '#FFF' }]}>Your Journey</Text>
-          <Text style={[st.sub, { color: theme.primary }]}>
+        <View style={st.pageHeader}>
+          <Text style={st.pageTitle}>Your Journey</Text>
+          <Text style={[st.pageSub, { color: theme.primary }]}>
             {userXP} XP · Level {currentLevel.id}
           </Text>
         </View>
 
         {/* Top progress */}
         {currentLevel.xpToNext != null && (
-          <LinearGradient
-            colors={['rgba(20,30,22,0.85)', 'rgba(15,25,18,0.85)']}
-            start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-            style={[st.topCard, { borderColor: 'rgba(255,255,255,0.08)' }]}
-          >
+          <View style={st.glassCard}>
             <View style={st.topRow}>
-              <Text style={[st.topLabel, { color: 'rgba(255,255,255,0.7)' }]}>Progress to Level {currentLevel.id + 1}</Text>
-              <Text style={[st.topVal, { color: theme.primary }]}>
+              <Text style={st.topLabel}>Progress to Level {currentLevel.id + 1}</Text>
+              <Text style={st.topVal}>
                 {Math.max(0, userXP - currentLevel.xpRequired)} / {currentLevel.xpToNext} XP
               </Text>
             </View>
-            <View style={[st.trackBg, { backgroundColor: 'rgba(255,255,255,0.1)' }]}>
+            <View style={st.trackBg}>
               <LinearGradient
-                colors={[theme.primary + 'AA', theme.primary]}
+                colors={['#FDE047', '#EAB308']}
                 start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
                 style={[st.trackFill, {
                   width: `${Math.max(2, Math.min(((userXP - currentLevel.xpRequired) / currentLevel.xpToNext) * 100, 100))}%` as any,
                 }]}
               />
             </View>
-          </LinearGradient>
+          </View>
         )}
 
         {/* Journey */}
@@ -239,52 +235,50 @@ export default function LevelsScreen() {
               {/* Level card row */}
               <View style={[st.levelRow, { flexDirection: isEven ? 'row' : 'row-reverse' }]}>
                 {/* Card */}
-                <LinearGradient
-                  colors={
-                    current ? ['rgba(20,30,22,0.9)', 'rgba(15,25,18,0.9)']
-                    : done  ? ['rgba(20,30,22,0.8)', 'rgba(15,25,18,0.8)']
-                    :         ['rgba(15,20,16,0.7)', 'rgba(10,15,12,0.7)']
-                  }
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={[st.card, {
-                    borderColor: current ? theme.primary + '50' : done ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.06)',
-                    ...shadow,
-                  }]}
+                <View
+                  style={[
+                    st.levelCard,
+                    current && { borderColor: theme.primary + '40' },
+                    !current && { borderColor: 'rgba(255,255,255,0.06)' },
+                  ]}
                 >
                   <Text style={[st.levelTag, { color: theme.primary }]}>LEVEL {level.id}</Text>
-                  <Text style={[st.levelName, { color: locked ? 'rgba(255,255,255,0.3)' : '#FFF' }]}>
+                  <Text style={[st.levelName, { color: locked ? 'rgba(255,255,255,0.35)' : '#FFF' }]}>
                     {level.name}
                   </Text>
 
                   {current && level.xpToNext && (
-                    <View style={{ marginTop: 8, gap: 6 }}>
-                      <View style={[st.inTrack, { backgroundColor: 'rgba(255,255,255,0.1)' }]}>
-                        <View style={[st.inFill, {
-                          backgroundColor: theme.primary,
-                          width: `${Math.max(2, Math.min(((userXP - level.xpRequired) / level.xpToNext) * 100, 100))}%` as any,
-                        }]} />
+                    <View style={st.inProgressBlock}>
+                      <View style={st.inTrack}>
+                        <LinearGradient
+                          colors={['#FDE047', '#EAB308']}
+                          start={{ x: 0, y: 0 }}
+                          end={{ x: 1, y: 0 }}
+                          style={[st.inFill, {
+                            width: `${Math.max(2, Math.min(((userXP - level.xpRequired) / level.xpToNext) * 100, 100))}%` as any,
+                          }]}
+                        />
                       </View>
-                      <Text style={{ fontSize: 14, fontWeight: '700', color: theme.primary }}>
+                      <Text style={st.inXpPrimary}>
                         {userXP - level.xpRequired}
-                        <Text style={{ color: 'rgba(255,255,255,0.5)' }}> / {level.xpRequired + level.xpToNext}</Text>
+                        <Text style={st.inXpMuted}> / {level.xpRequired + level.xpToNext}</Text>
                       </Text>
                     </View>
                   )}
 
                   {done && (
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 6 }}>
-                      <Ionicons name="checkmark-circle" size={15} color={theme.primary} />
-                      <Text style={{ fontSize: 13, fontWeight: '700', color: theme.primary }}>Unlocked</Text>
+                    <View style={st.unlockedRow}>
+                      <Ionicons name="checkmark-circle" size={15} color="#84CC16" />
+                      <Text style={st.unlockedText}>Unlocked</Text>
                     </View>
                   )}
 
                   {locked && (
-                    <Text style={{ fontSize: 14, color: 'rgba(255,255,255,0.4)', fontWeight: '600', marginTop: 6 }}>
+                    <Text style={st.lockedXp}>
                       {level.xpRequired.toLocaleString()} XP
                     </Text>
                   )}
-                </LinearGradient>
+                </View>
 
                 {/* Orb */}
                 {done    ? <CompletedOrb color={theme.primary} />
@@ -307,7 +301,7 @@ export default function LevelsScreen() {
           );
         })}
 
-        <View style={{ height: 48 }} />
+        <View style={{ height: 80 }} />
       </ScrollView>
       </SafeAreaView>
     </View>
@@ -315,28 +309,129 @@ export default function LevelsScreen() {
 }
 
 const st = StyleSheet.create({
-  title: { fontSize: 30, fontWeight: '800', marginBottom: 6 },
-  sub:   { fontSize: 16, fontWeight: '700' },
-
-  topCard: {
-    borderRadius: 18, borderWidth: 1,
-    padding: 16, marginBottom: 28,
+  scrollContent: {
+    paddingHorizontal: 20,
+    paddingBottom: 40,
   },
-  topRow:   { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 10 },
-  topLabel: { fontSize: 13, fontWeight: '600' },
-  topVal:   { fontSize: 13, fontWeight: '700' },
-  trackBg:  { height: 7, borderRadius: 4, overflow: 'hidden' },
-  trackFill:{ height: '100%', borderRadius: 4 },
+  pageHeader: {
+    paddingTop: 10,
+    marginBottom: 20,
+  },
+  pageTitle: {
+    color: '#FFF',
+    fontSize: 24,
+    fontWeight: '800',
+    marginBottom: 4,
+  },
+  pageSub: {
+    fontSize: 14,
+    fontWeight: '600',
+    opacity: 0.95,
+  },
+
+  glassCard: {
+    backgroundColor: 'rgba(15, 22, 18, 0.55)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderRadius: 24,
+    padding: 16,
+    marginBottom: 24,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.5,
+    shadowRadius: 16,
+  },
+  topRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  topLabel: {
+    color: 'rgba(255,255,255,0.8)',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  topVal: {
+    color: '#FDE047',
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  trackBg: {
+    height: 10,
+    backgroundColor: '#1B211C',
+    borderRadius: 5,
+    overflow: 'hidden',
+  },
+  trackFill: {
+    height: '100%',
+    borderRadius: 5,
+  },
 
   levelRow: { alignItems: 'center', gap: 12, marginVertical: 0 },
 
-  card: {
-    flex: 1, borderRadius: 20, borderWidth: 1.5,
-    paddingHorizontal: 18, paddingVertical: 18, gap: 3,
+  levelCard: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 22, 18, 0.5)',
+    borderRadius: 18,
+    borderWidth: 1,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
   },
-  levelTag:  { fontSize: 11, fontWeight: '800', letterSpacing: 0.8 },
-  levelName: { fontSize: 20, fontWeight: '800' },
+  levelTag: {
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.5,
+    marginBottom: 4,
+  },
+  levelName: {
+    fontSize: 18,
+    fontWeight: '800',
+    letterSpacing: -0.2,
+  },
 
-  inTrack: { height: 5, borderRadius: 3, overflow: 'hidden' },
-  inFill:  { height: '100%', borderRadius: 3 },
+  inProgressBlock: {
+    marginTop: 10,
+    gap: 8,
+  },
+  inTrack: {
+    height: 8,
+    backgroundColor: '#1B211C',
+    borderRadius: 4,
+    overflow: 'hidden',
+  },
+  inFill: {
+    height: '100%',
+    borderRadius: 4,
+  },
+  inXpPrimary: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#FDE047',
+  },
+  inXpMuted: {
+    color: 'rgba(255,255,255,0.5)',
+    fontWeight: '600',
+  },
+  unlockedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 8,
+  },
+  unlockedText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#84CC16',
+  },
+  lockedXp: {
+    fontSize: 12,
+    color: 'rgba(255,255,255,0.5)',
+    fontWeight: '600',
+    marginTop: 8,
+  },
 });
