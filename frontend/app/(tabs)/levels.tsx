@@ -375,12 +375,13 @@ const st = StyleSheet.create({
     backgroundColor: 'rgba(15, 22, 18, 0.5)',
     borderRadius: 18,
     borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.06)',
     paddingHorizontal: 16,
     paddingVertical: 14,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 8,
+    ...Platform.select({
+      android: { elevation: 0 },
+      default: {},
+    }),
   },
   levelTag: {
     fontSize: 11,
