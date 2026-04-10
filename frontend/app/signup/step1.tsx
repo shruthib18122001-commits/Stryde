@@ -65,7 +65,7 @@ export default function SignupStep1() {
     if (!gender) { showToast('Please select your gender.'); return; }
 
     try {
-      await signup({ name, email, password, gender });
+      await signup({ name, email, password, age, gender });
       showToast('Account created! Setting up your profile...', 'success');
     } catch (e: any) {
       showToast(e.message || 'An error occurred during signup.');
