@@ -16,6 +16,7 @@ import { useRouter } from 'expo-router';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import { useAuth } from '@/context/AuthContext';
 import { LinearGradient } from 'expo-linear-gradient';
+import { getCurrentLevel, getLevelProgress, computeStreak } from '@/utils/progress';
 
 const ACHIEVEMENTS = [
   { id: '1', title: 'First Mission',  sub: 'Complete your first baseline habit', icon: '🎯', locked: false },
@@ -29,10 +30,10 @@ export default function ProfileScreen() {
   const theme = useAppTheme();
   const { user, logout } = useAuth();
 
-  const streak = 7;
-  const levelXP = 475;
-  const levelTotal = 1000;
-  const progressPercent = (levelXP / levelTotal) * 100;
+  const levelXP = user?.xp ?? 0;
+  const currentLevel = getCurrentLevel(levelXP);
+  const streak = user?.streak ?? computeStreak(levelXP);
+  const progressPercent = getLevelProgress(levelXP);
 
   const bgImageSource = user?.gender === 'male'
     ? require('@/assets/images/header-bg-blue.png')
@@ -99,11 +100,11 @@ export default function ProfileScreen() {
               <Text style={st.pillEmoji}>🔥</Text>
               <Text style={st.pillText}>{streak} day streak</Text>
             </View>
-            <View style={[st.pill, { flex: 1 }]}>
+            <View style={[st.pill, { flex: 1 }]}> 
               <Ionicons name="shield-outline" size={14} color="#A3E635" style={{ marginRight: 6 }} />
               <View>
-                <Text style={st.pillMicro}>LEVEL 2</Text>
-                <Text style={st.pillText}>Focus Warrior</Text>
+                <Text style={st.pillMicro}>{`LEVEL ${currentLevel.id}`}</Text>
+                <Text style={st.pillText}>{currentLevel.name}</Text>
               </View>
             </View>
           </View>
@@ -111,8 +112,8 @@ export default function ProfileScreen() {
           {/* ── XP Progress Card ── */}
           <View style={[st.glassCard, { marginHorizontal: 20, marginTop: 20 }]}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 }}>
-              <Text style={{ color: 'rgba(255,255,255,0.8)', fontSize: 14, fontWeight: '600' }}>Level 2 Progress</Text>
-              <Text style={{ color: '#FDE047', fontSize: 14, fontWeight: '800' }}>{levelXP} / {levelTotal} XP</Text>
+              <Text style={{ color: 'rgba(255,255,255,0.8)', fontSize: 14, fontWeight: '600' }}>{`Level ${currentLevel.id} Progress`}</Text>
+              <Text style={{ color: '#FDE047', fontSize: 14, fontWeight: '800' }}>{levelXP} / {currentLevel.xpToNext == null ? levelXP : currentLevel.xpRequired + currentLevel.xpToNext} XP</Text>
             </View>
             <View style={st.xpTrack}>
               <LinearGradient

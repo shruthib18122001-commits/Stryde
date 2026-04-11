@@ -1,13 +1,15 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 
 interface User {
-  id: number;
+  id: string;
   name: string;
   email: string;
   goal?: string;
   productive_times?: string[];
   habits?: string[];
   gender?: "male" | "female" | "prefer_not_to_say" | string;
+  xp?: number;
+  streak?: number;
 }
 
 interface AuthContextType {
@@ -20,6 +22,7 @@ interface AuthContextType {
     productive_times: string[];
     habits: string[];
   }) => Promise<void>;
+  updateProgress: (xp: number, streak: number) => void;
   logout: () => Promise<void>;
 }
 
@@ -93,13 +96,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
       setTimeout(() => {
         setUser({
-          id: Number(data.user.id),
+          id: data.user.id,
           name: data.user.name,
           email: data.user.email,
           goal: data.user.goal,
           gender: data.user.gender,
           productive_times: normalizeStringArray(data.user.productive_times),
           habits: normalizeStringArray(data.user.habits),
+          xp: data.user.xp ?? 0,
+          streak: data.user.streak ?? 0,
         });
       }, 1500);
     } finally {
@@ -131,13 +136,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
       setTimeout(() => {
         setUser({
-          id: Number(data.user.id),
+          id: data.user.id,
           name: data.user.name,
           email: data.user.email,
           goal: data.user.goal,
           gender: data.user.gender,
           productive_times: normalizeStringArray(data.user.productive_times),
           habits: normalizeStringArray(data.user.habits),
+          xp: data.user.xp ?? 0,
+          streak: data.user.streak ?? 0,
         });
       }, 1500);
     } finally {
@@ -176,10 +183,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         gender: data.user.gender,
         productive_times: normalizeStringArray(data.user.productive_times),
         habits: normalizeStringArray(data.user.habits),
+        xp: data.user.xp ?? user.xp ?? 0,
+        streak: data.user.streak ?? user.streak ?? 0,
       });
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const updateProgress = (xp: number, streak: number) => {
+    setUser((currentUser) => {
+      if (!currentUser) return currentUser;
+      return { ...currentUser, xp, streak };
+    });
   };
 
   const logout = async () => {
@@ -191,7 +207,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
   return (
     <AuthContext.Provider
-      value={{ user, isLoading, login, signup, saveOnboarding, logout }}
+      value={{ user, isLoading, login, signup, saveOnboarding, updateProgress, logout }}
     >
       {children}
     </AuthContext.Provider>

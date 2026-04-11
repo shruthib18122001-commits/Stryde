@@ -28,18 +28,36 @@ let db: any;
       goal TEXT,
       productive_times TEXT,
       habits TEXT,
-      gender TEXT
+      gender TEXT,
+      xp INTEGER DEFAULT 0,
+      streak INTEGER DEFAULT 0
     )
   `);
 
   try {
-    // Basic auto-migration
-    await db.exec('ALTER TABLE users ADD COLUMN goal TEXT');
-    await db.exec('ALTER TABLE users ADD COLUMN productive_times TEXT');
-    await db.exec('ALTER TABLE users ADD COLUMN habits TEXT');
-    await db.exec('ALTER TABLE users ADD COLUMN gender TEXT');
+    const columns = await db.all('PRAGMA table_info(users)');
+    const existing = columns.map((col: any) => col.name);
+
+    if (!existing.includes('goal')) {
+      await db.exec('ALTER TABLE users ADD COLUMN goal TEXT');
+    }
+    if (!existing.includes('productive_times')) {
+      await db.exec('ALTER TABLE users ADD COLUMN productive_times TEXT');
+    }
+    if (!existing.includes('habits')) {
+      await db.exec('ALTER TABLE users ADD COLUMN habits TEXT');
+    }
+    if (!existing.includes('gender')) {
+      await db.exec('ALTER TABLE users ADD COLUMN gender TEXT');
+    }
+    if (!existing.includes('xp')) {
+      await db.exec('ALTER TABLE users ADD COLUMN xp INTEGER DEFAULT 0');
+    }
+    if (!existing.includes('streak')) {
+      await db.exec('ALTER TABLE users ADD COLUMN streak INTEGER DEFAULT 0');
+    }
   } catch (e) {
-    // Columns already exist
+    console.error('SQLite migration error:', e);
   }
 
   console.log('✅ SQLite database initialized.');
@@ -73,7 +91,18 @@ app.post('/api/auth/login', async (req: Request, res: Response): Promise<any> =>
     console.log(`[LOGIN SUCCESS] ${email}`);
     res.status(200).json({
       message: 'Login successful',
-      user: { id: user.id, name: user.name, email: user.email, age: user.age, goal: user.goal, productive_times: user.productive_times, habits: user.habits, gender: user.gender },
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        age: user.age,
+        goal: user.goal,
+        productive_times: user.productive_times,
+        habits: user.habits,
+        gender: user.gender,
+        xp: user.xp ?? 0,
+        streak: user.streak ?? 0
+      },
       token: 'dummy_jwt_token_12345'
     });
   } catch (err) {
@@ -101,8 +130,8 @@ app.post('/api/auth/signup', async (req: Request, res: Response): Promise<any> =
     const newId = 'usr_' + Math.floor(Math.random() * 1000000);
     
     await db.run(
-      'INSERT INTO users (id, name, email, password, age, gender) VALUES (?, ?, ?, ?, ?, ?)',
-      [newId, name, email, password, age || '0', gender]
+      'INSERT INTO users (id, name, email, password, age, gender, xp, streak) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      [newId, name, email, password, age || '0', gender, 0, 0]
     );
 
     console.log(`[SIGNUP SUCCESS] ${email}`);
@@ -136,11 +165,45 @@ app.post('/api/auth/onboarding', async (req: Request, res: Response): Promise<an
 
     res.status(200).json({
       message: 'Onboarding complete',
-      user: { id: user.id, name: user.name, email: user.email, age: user.age, goal: user.goal, productive_times: user.productive_times, habits: user.habits, gender: user.gender }
+      user: { id: user.id, name: user.name, email: user.email, age: user.age, goal: user.goal, productive_times: user.productive_times, habits: user.habits, gender: user.gender, xp: user.xp ?? 0, streak: user.streak ?? 0 }
     });
   } catch (err) {
     console.error('Database error during onboarding update:', err);
     res.status(500).json({ error: 'Failed to update preferences.' });
+  }
+});
+
+app.post('/api/auth/progress', async (req: Request, res: Response): Promise<any> => {
+  const { id, xp, streak } = req.body;
+  if (!id || xp == null || streak == null) {
+    return res.status(400).json({ error: 'User id, xp, and streak are required.' });
+  }
+
+  try {
+    await db.run('UPDATE users SET xp = ?, streak = ? WHERE id = ?', [xp, streak, id]);
+    const user = await db.get('SELECT * FROM users WHERE id = ?', id);
+    if (!user) {
+      return res.status(404).json({ error: 'User not found.' });
+    }
+
+    res.status(200).json({
+      message: 'Progress updated',
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        age: user.age,
+        goal: user.goal,
+        productive_times: user.productive_times,
+        habits: user.habits,
+        gender: user.gender,
+        xp: user.xp ?? 0,
+        streak: user.streak ?? 0
+      }
+    });
+  } catch (err) {
+    console.error('Database error updating progress:', err);
+    res.status(500).json({ error: 'Failed to update progress.' });
   }
 });
 
