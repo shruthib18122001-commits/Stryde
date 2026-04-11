@@ -16,6 +16,7 @@ import { useSchedule, Task as ScheduleTask } from '@/context/ScheduleContext';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ProfileTabButton } from '@/components/ui/ProfileTabButton';
+import { getCurrentLevel, computeStreak } from '@/utils/progress';
 
 function getGreeting() {
   const h = new Date().getHours();
@@ -62,6 +63,9 @@ export default function HomeScreen() {
   const bgImageSource = user?.gender === 'male'
     ? require('@/assets/images/header-bg-blue.png')
     : require('@/assets/images/header-bg.png');
+
+  const currentLevel = getCurrentLevel(user?.xp ?? 0);
+  const streak = user?.streak ?? computeStreak(user?.xp ?? currentXp);
 
   const avatarSource = user?.gender === 'male' 
     ? require('@/assets/images/avatar-male.png') 
@@ -151,14 +155,14 @@ export default function HomeScreen() {
                       colors={['#22C55E', '#16A34A']}
                       style={st.microBadge}
                     >
-                      <Text style={st.microBadgeText}>LV 3</Text>
+                      <Text style={st.microBadgeText}>{`LV ${currentLevel.id}`}</Text>
                     </LinearGradient>
                   </View>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
                     <Text style={st.energyStats}>
                       {currentXp} / {totalPossibleXp} XP
                     </Text>
-                    <Text style={st.streakText}>🔥 2-Day Streak</Text>
+                    <Text style={st.streakText}>🔥 {streak}-Day Streak</Text>
                   </View>
                 </View>
               </View>

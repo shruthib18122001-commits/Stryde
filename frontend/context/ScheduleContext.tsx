@@ -1,5 +1,7 @@
 import React, { createContext, useContext, useState, ReactNode } from 'react';
+import { useAuth } from './AuthContext';
 import { useNotifications } from './NotificationContext';
+import { computeStreak, getCurrentLevelIndex, LEVELS, getLevelUpTitle, getLevelUpMessage } from '@/utils/progress';
 
 export type Priority = 'P1' | 'P2' | 'P3';
 export type TaskType = 'non-negotiable' | 'bonus';
@@ -29,6 +31,7 @@ const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL || 'http://localhost:3
 
 export const ScheduleProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [tasks, setTasksState] = useState<Task[]>([]);
+  const { user, updateProgress } = useAuth();
   const { schedulePreTaskReminder, sendImmediateNotification, triggerInAppAlert } = useNotifications();
 
   const addNonNegotiable = async (text: string, priority: Priority, timeSlot?: string) => {
@@ -64,7 +67,7 @@ export const ScheduleProvider: React.FC<{ children: ReactNode }> = ({ children }
       priority,
       type: 'non-negotiable',
       completed: false,
-      xp: priority === 'P1' ? 300 : priority === 'P2' ? 200 : 100,
+      xp: priority === 'P1' ? 240 : priority === 'P2' ? 160 : 80,
       timeSlot,
       notificationId: reminderId || undefined,
     };
@@ -86,7 +89,7 @@ export const ScheduleProvider: React.FC<{ children: ReactNode }> = ({ children }
       priority,
       type: 'bonus',
       completed: false,
-      xp: priority === 'P1' ? 150 : priority === 'P2' ? 100 : 50,
+      xp: priority === 'P1' ? 120 : priority === 'P2' ? 80 : 40,
       timeSlot,
       notificationId: reminderId || undefined,
     };
@@ -97,15 +100,43 @@ export const ScheduleProvider: React.FC<{ children: ReactNode }> = ({ children }
     setTasksState(prev => {
       let toggledText = '';
       let isNowCompleted = false;
-      
+      let xpDelta = 0;
+
       const newTasks = prev.map(task => {
         if (task.id === id) {
           toggledText = task.text;
-          isNowCompleted = !task.completed;
-          return { ...task, completed: !task.completed };
+          const updatedCompleted = !task.completed;
+          isNowCompleted = updatedCompleted;
+          xpDelta = updatedCompleted ? task.xp : -task.xp;
+          return { ...task, completed: updatedCompleted };
         }
         return task;
       });
+
+      if (xpDelta !== 0 && user) {
+        const oldLevelIndex = getCurrentLevelIndex(user.xp ?? 0);
+        const newXp = Math.max(0, (user.xp ?? 0) + xpDelta);
+        const newStreak = computeStreak(newXp);
+        const newLevelIndex = getCurrentLevelIndex(newXp);
+        const leveledUp = newLevelIndex > oldLevelIndex;
+
+        updateProgress(newXp, newStreak);
+
+        if (leveledUp) {
+          const newLevel = LEVELS[newLevelIndex];
+          const title = getLevelUpTitle(newLevel);
+          const message = getLevelUpMessage(newLevel);
+
+          triggerInAppAlert(title, message, 'success');
+          sendImmediateNotification(title, message);
+        }
+
+        fetch(`${API_BASE_URL}/api/auth/progress`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: user.id, xp: newXp, streak: newStreak }),
+        }).catch((error) => console.error('Failed to save progress:', error));
+      }
 
       if (isNowCompleted) {
         triggerInAppAlert('Hurray you completed this task...', `proceed to next one: ${toggledText}`, 'success');

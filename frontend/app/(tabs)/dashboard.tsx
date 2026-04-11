@@ -27,7 +27,6 @@ const CELL = (CAL_INNER_W - CAL_GAP * (COLS - 1)) / COLS;
 /** Mock analytics — replace with API later */
 const MOCK_CURRENT_STREAK = 7;
 const MOCK_BEST_STREAK = 24;
-const MOCK_WEEKLY_XP = 685;
 const MOCK_WEEKLY_TARGET = 1000;
 
 /** Last 14 days: true = kept streak that day */
@@ -126,6 +125,10 @@ export default function DashboardScreen() {
   const theme = useAppTheme();
   const { user } = useAuth();
 
+  const currentStreak = user?.streak ?? MOCK_CURRENT_STREAK;
+  const bestStreak = Math.max(user?.streak ?? 0, MOCK_BEST_STREAK);
+  const weeklyXp = user?.xp ?? 0;
+
   const bgImageSource = user?.gender === 'male'
     ? require('@/assets/images/header-bg-blue.png')
     : require('@/assets/images/header-bg.png');
@@ -144,7 +147,7 @@ export default function DashboardScreen() {
     [],
   );
 
-  const weeklyProgress = Math.min(100, (MOCK_WEEKLY_XP / MOCK_WEEKLY_TARGET) * 100);
+  const weeklyProgress = Math.min(100, (weeklyXp / MOCK_WEEKLY_TARGET) * 100);
 
   return (
     <View style={styles.root}>
@@ -175,7 +178,7 @@ export default function DashboardScreen() {
               <View style={styles.streakMain}>
                 <Text style={styles.streakLabel}>Current streak</Text>
                 <View style={styles.streakNumberRow}>
-                  <Text style={styles.streakNumber}>{MOCK_CURRENT_STREAK}</Text>
+                  <Text style={styles.streakNumber}>{currentStreak}</Text>
                   <Text style={styles.flame}>🔥</Text>
                 </View>
               </View>
@@ -183,7 +186,7 @@ export default function DashboardScreen() {
               <View style={styles.streakSide}>
                 <Text style={styles.streakLabelMuted}>Best ever</Text>
                 <Text style={styles.bestValue}>
-                  {MOCK_BEST_STREAK} <Text style={styles.flameSmall}>🔥</Text>
+                  {bestStreak} <Text style={styles.flameSmall}>🔥</Text>
                 </Text>
               </View>
             </View>
@@ -195,7 +198,7 @@ export default function DashboardScreen() {
             <View style={styles.xpHeaderRow}>
               <Text style={styles.xpCaption}>This week</Text>
               <Text style={styles.xpValues}>
-                <Text style={styles.xpAccent}>{MOCK_WEEKLY_XP}</Text>
+                <Text style={styles.xpAccent}>{weeklyXp}</Text>
                 <Text style={styles.xpMuted}> / {MOCK_WEEKLY_TARGET} XP</Text>
               </Text>
             </View>

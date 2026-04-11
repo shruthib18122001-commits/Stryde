@@ -17,24 +17,9 @@ import Svg, { Path } from 'react-native-svg';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import { useAuth } from '@/context/AuthContext';
 import { TopHeader } from '@/components/ui/TopHeader';
+import { LEVELS, getCurrentLevelIndex } from '@/utils/progress';
 
 const { width: SW } = Dimensions.get('window');
-
-const LEVELS = [
-  { id: 1, name: 'Foundation',        xpRequired: 0,    xpToNext: 500  },
-  { id: 2, name: 'Focus Warrior',     xpRequired: 500,  xpToNext: 1000 },
-  { id: 3, name: 'Focus Master',      xpRequired: 1500, xpToNext: 1500 },
-  { id: 4, name: 'Elite Performer',   xpRequired: 3000, xpToNext: 2000 },
-  { id: 5, name: 'Consistency Legend', xpRequired: 5000, xpToNext: null },
-];
-
-function getCurrentLevelIndex(xp: number) {
-  let idx = 0;
-  for (let i = 0; i < LEVELS.length; i++) {
-    if (xp >= LEVELS[i].xpRequired) idx = i; else break;
-  }
-  return idx;
-}
 
 // ── Zigzag SVG connector ──────────────────────────────────────────────
 const CONN_H = 80;
@@ -171,7 +156,7 @@ export default function LevelsScreen() {
   const theme = useAppTheme();
   const { user } = useAuth();
 
-  const userXP = 0;
+  const userXP = user?.xp ?? 0;
   const currentIdx = getCurrentLevelIndex(userXP);
   const currentLevel = LEVELS[currentIdx];
 
