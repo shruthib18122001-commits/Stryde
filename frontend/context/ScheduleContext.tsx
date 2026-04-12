@@ -15,6 +15,7 @@ export interface Task {
   xp: number;
   timeSlot?: string;
   notificationId?: string;
+  category?: 'habit' | 'task';
 }
 
 interface ScheduleContextType {
@@ -70,6 +71,7 @@ export const ScheduleProvider: React.FC<{ children: ReactNode }> = ({ children }
       xp: priority === 'P1' ? 240 : priority === 'P2' ? 160 : 80,
       timeSlot,
       notificationId: reminderId || undefined,
+      category: 'task',
     };
     setTasksState(prev => [...prev, newTask]);
   };
@@ -92,6 +94,7 @@ export const ScheduleProvider: React.FC<{ children: ReactNode }> = ({ children }
       xp: priority === 'P1' ? 120 : priority === 'P2' ? 80 : 40,
       timeSlot,
       notificationId: reminderId || undefined,
+      category: 'task',
     };
     setTasksState(prev => [...prev, newTask]);
   };

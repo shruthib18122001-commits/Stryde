@@ -106,9 +106,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
           xp: data.user.xp ?? 0,
           streak: data.user.streak ?? 0,
         });
-      }, 1500);
-    } finally {
+        setIsLoading(false);
+      }, 500);
+    } catch (err: any) {
       setIsLoading(false);
+      throw err;
     }
   };
 
@@ -146,9 +148,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
           xp: data.user.xp ?? 0,
           streak: data.user.streak ?? 0,
         });
-      }, 1500);
-    } finally {
+        setIsLoading(false);
+      }, 500);
+    } catch (err: any) {
       setIsLoading(false);
+      throw err;
     }
   };
 
