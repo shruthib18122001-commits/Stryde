@@ -12,6 +12,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import { useAuth } from '@/context/AuthContext';
+import { useSchedule } from '@/context/ScheduleContext';
+import {
+  calculateDayProgressPercent,
+  getLocalDateKey,
+  getMonthCompletionPercents,
+  getRecentCompletionTrail,
+} from '@/utils/daily-progress';
 import { ProfileTabButton } from '@/components/ui/ProfileTabButton';
 
 const { width: SCREEN_W } = Dimensions.get('window');
@@ -28,18 +35,6 @@ const CELL = (CAL_INNER_W - CAL_GAP * (COLS - 1)) / COLS;
 const MOCK_CURRENT_STREAK = 7;
 const MOCK_BEST_STREAK = 24;
 const MOCK_WEEKLY_TARGET = 1000;
-
-/** Last 14 days: true = kept streak that day */
-const MOCK_STREAK_TRAIL = [
-  true, true, true, false, true, true, true, true, true, false, true, true, true, true,
-];
-
-/** April 2026 mock completion % per day (1-indexed days with data) */
-const MOCK_MONTH_YEAR = 2026;
-const MOCK_MONTH = 4;
-const MOCK_DAY_PERCENTS: number[] = [
-  45, 72, 100, 30, 0, 88, 65, 92, 55, 40, 78, 100, 25, 60, 85, 70, 95, 50, 35, 80, 100, 62, 48, 90, 15, 75, 83, 66, 40, 100,
-];
 
 const WEEKDAY_LABELS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
@@ -124,27 +119,52 @@ function calSlotSpacing(index: number, numCells: number) {
 export default function DashboardScreen() {
   const theme = useAppTheme();
   const { user } = useAuth();
+  const { tasks, habitCompletion, dailyCompletionHistory } = useSchedule();
 
   const currentStreak = user?.streak ?? MOCK_CURRENT_STREAK;
   const bestStreak = Math.max(user?.streak ?? 0, MOCK_BEST_STREAK);
   const weeklyXp = user?.xp ?? 0;
+  const activeHabits = user?.habits ?? [];
+  const today = new Date();
+  const currentYear = today.getFullYear();
+  const currentMonth = today.getMonth() + 1;
+  const todayKey = getLocalDateKey(today);
+  const todayPercent = calculateDayProgressPercent(activeHabits, habitCompletion, tasks);
 
   const bgImageSource = user?.gender === 'male'
     ? require('@/assets/images/header-bg-blue.png')
     : require('@/assets/images/header-bg.png');
 
+  const monthHistory = useMemo(
+    () => ({
+      ...dailyCompletionHistory,
+      [todayKey]: todayPercent,
+    }),
+    [dailyCompletionHistory, todayKey, todayPercent],
+  );
+
   const monthName = useMemo(
     () =>
-      new Date(MOCK_MONTH_YEAR, MOCK_MONTH - 1, 1).toLocaleString('en-US', {
+      new Date(currentYear, currentMonth - 1, 1).toLocaleString('en-US', {
         month: 'long',
         year: 'numeric',
       }),
-    [],
+    [currentMonth, currentYear],
   );
 
   const calendarCells = useMemo(
-    () => buildMonthCells(MOCK_MONTH_YEAR, MOCK_MONTH, MOCK_DAY_PERCENTS),
-    [],
+    () =>
+      buildMonthCells(
+        currentYear,
+        currentMonth,
+        getMonthCompletionPercents(currentYear, currentMonth, monthHistory),
+      ),
+    [currentMonth, currentYear, monthHistory],
+  );
+
+  const recentTrail = useMemo(
+    () => getRecentCompletionTrail(monthHistory, 14),
+    [monthHistory],
   );
 
   const weeklyProgress = Math.min(100, (weeklyXp / MOCK_WEEKLY_TARGET) * 100);
@@ -278,23 +298,27 @@ export default function DashboardScreen() {
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.trailScroll}
             >
-              {MOCK_STREAK_TRAIL.map((ok, i) => (
-                <View key={i} style={styles.trailItem}>
+              {recentTrail.map((entry) => {
+                const hasProgress = entry.percent > 0;
+
+                return (
+                  <View key={entry.dateKey} style={styles.trailItem}>
                   <View
                     style={[
                       styles.trailDot,
-                      ok && { backgroundColor: theme.primary, borderColor: theme.primary },
+                      hasProgress && { backgroundColor: theme.primary, borderColor: theme.primary },
                     ]}
                   >
-                    {ok ? (
+                    {hasProgress ? (
                       <Text style={styles.trailFlame}>🔥</Text>
                     ) : (
                       <Ionicons name="remove" size={14} color="rgba(255,255,255,0.25)" />
                     )}
                   </View>
-                  <Text style={styles.trailDayLabel}>D{i + 1}</Text>
-                </View>
-              ))}
+                  <Text style={styles.trailDayLabel}>{entry.dayLabel}</Text>
+                  </View>
+                );
+              })}
             </ScrollView>
           </View>
 

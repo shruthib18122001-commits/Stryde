@@ -1,7 +1,8 @@
-import React, { createContext, useContext, useState, ReactNode } from 'react';
+import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
 import { useAuth } from './AuthContext';
 import { useNotifications } from './NotificationContext';
-import { computeStreak, getCurrentLevelIndex, LEVELS, getLevelUpTitle, getLevelUpMessage } from '@/utils/progress';
+import { calculateDayProgressPercent, CompletionHistory, getLocalDateKey } from '@/utils/daily-progress';
+import { computeStreak, getCurrentLevelIndex, getTaskXp, LEVELS, getLevelUpTitle, getLevelUpMessage } from '@/utils/progress';
 
 export type Priority = 'P1' | 'P2' | 'P3';
 export type TaskType = 'non-negotiable' | 'bonus';
@@ -19,8 +20,11 @@ export interface Task {
 
 interface ScheduleContextType {
   tasks: Task[];
+  habitCompletion: Record<string, boolean>;
+  dailyCompletionHistory: CompletionHistory;
   addNonNegotiable: (text: string, priority: Priority, timeSlot?: string) => void;
   addBonus: (text: string, priority: Priority, timeSlot?: string) => void;
+  toggleHabit: (id: string) => void;
   toggleTask: (id: string) => void;
   setTasks: (tasks: Task[]) => void;
   optimizePlan: () => Promise<string>;
@@ -31,8 +35,79 @@ const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL || 'http://localhost:3
 
 export const ScheduleProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [tasks, setTasksState] = useState<Task[]>([]);
+  const [habitCompletion, setHabitCompletion] = useState<Record<string, boolean>>({});
+  const [dailyCompletionHistory, setDailyCompletionHistory] = useState<CompletionHistory>({});
   const { user, updateProgress } = useAuth();
   const { schedulePreTaskReminder, sendImmediateNotification, triggerInAppAlert } = useNotifications();
+  const activeHabits = user?.habits ?? [];
+
+  const persistDailyProgress = async (nextTasks: Task[], nextHabitCompletion: Record<string, boolean>) => {
+    if (!user?.id) {
+      return;
+    }
+
+    const dateKey = getLocalDateKey();
+    const percent = calculateDayProgressPercent(activeHabits, nextHabitCompletion, nextTasks);
+    const completedItems =
+      activeHabits.filter((id) => nextHabitCompletion[id]).length +
+      nextTasks.filter((task) => task.completed).length;
+    const totalItems = activeHabits.length + nextTasks.length;
+
+    setDailyCompletionHistory((prev) => ({
+      ...prev,
+      [dateKey]: percent,
+    }));
+
+    try {
+      await fetch(`${API_BASE_URL}/api/auth/daily-progress`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: user.id,
+          date: dateKey,
+          percent,
+          completedItems,
+          totalItems,
+        }),
+      });
+    } catch (error) {
+      console.error('Failed to save daily progress:', error);
+    }
+  };
+
+  useEffect(() => {
+    if (!user?.id) {
+      setTasksState([]);
+      setHabitCompletion({});
+      setDailyCompletionHistory({});
+      return;
+    }
+
+    const loadMonthProgress = async () => {
+      const now = new Date();
+      const year = now.getFullYear();
+      const month = now.getMonth() + 1;
+
+      try {
+        const response = await fetch(
+          `${API_BASE_URL}/api/auth/daily-progress/${user.id}?year=${year}&month=${month}`,
+        );
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.error || 'Failed to load daily progress');
+        }
+
+        setDailyCompletionHistory(data.history || {});
+      } catch (error) {
+        console.error('Failed to load daily progress:', error);
+        setDailyCompletionHistory({});
+      }
+    };
+
+    setHabitCompletion({});
+    void loadMonthProgress();
+  }, [user?.id]);
 
   const addNonNegotiable = async (text: string, priority: Priority, timeSlot?: string) => {
     let reminderId = null;
@@ -67,11 +142,15 @@ export const ScheduleProvider: React.FC<{ children: ReactNode }> = ({ children }
       priority,
       type: 'non-negotiable',
       completed: false,
-      xp: priority === 'P1' ? 240 : priority === 'P2' ? 160 : 80,
+      xp: getTaskXp('non-negotiable', priority),
       timeSlot,
       notificationId: reminderId || undefined,
     };
-    setTasksState(prev => [...prev, newTask]);
+    setTasksState((prev) => {
+      const nextTasks = [...prev, newTask];
+      void persistDailyProgress(nextTasks, habitCompletion);
+      return nextTasks;
+    });
   };
 
   const addBonus = async (text: string, priority: Priority, timeSlot?: string) => {
@@ -89,11 +168,27 @@ export const ScheduleProvider: React.FC<{ children: ReactNode }> = ({ children }
       priority,
       type: 'bonus',
       completed: false,
-      xp: priority === 'P1' ? 120 : priority === 'P2' ? 80 : 40,
+      xp: getTaskXp('bonus', priority),
       timeSlot,
       notificationId: reminderId || undefined,
     };
-    setTasksState(prev => [...prev, newTask]);
+    setTasksState((prev) => {
+      const nextTasks = [...prev, newTask];
+      void persistDailyProgress(nextTasks, habitCompletion);
+      return nextTasks;
+    });
+  };
+
+  const toggleHabit = (id: string) => {
+    setHabitCompletion((prev) => {
+      const nextCompletion = {
+        ...prev,
+        [id]: !prev[id],
+      };
+
+      void persistDailyProgress(tasks, nextCompletion);
+      return nextCompletion;
+    });
   };
 
   const toggleTask = (id: string) => {
@@ -138,6 +233,8 @@ export const ScheduleProvider: React.FC<{ children: ReactNode }> = ({ children }
         }).catch((error) => console.error('Failed to save progress:', error));
       }
 
+      void persistDailyProgress(newTasks, habitCompletion);
+
       if (isNowCompleted) {
         triggerInAppAlert('Hurray you completed this task...', `proceed to next one: ${toggledText}`, 'success');
         sendImmediateNotification(
@@ -152,6 +249,7 @@ export const ScheduleProvider: React.FC<{ children: ReactNode }> = ({ children }
 
   const setTasks = (newTasks: Task[]) => {
     setTasksState(newTasks);
+    void persistDailyProgress(newTasks, habitCompletion);
   };
 
   const optimizePlan = async () => {
@@ -173,7 +271,19 @@ export const ScheduleProvider: React.FC<{ children: ReactNode }> = ({ children }
   };
 
   return (
-    <ScheduleContext.Provider value={{ tasks, addNonNegotiable, addBonus, toggleTask, setTasks, optimizePlan }}>
+    <ScheduleContext.Provider
+      value={{
+        tasks,
+        habitCompletion,
+        dailyCompletionHistory,
+        addNonNegotiable,
+        addBonus,
+        toggleHabit,
+        toggleTask,
+        setTasks,
+        optimizePlan,
+      }}
+    >
       {children}
     </ScheduleContext.Provider>
   );

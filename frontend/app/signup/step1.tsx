@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, KeyboardAvoidingView, Platform, ScrollView, TouchableOpacity, Dimensions, ImageBackground, TextInput } from 'react-native';
+import { View, Text, StyleSheet, KeyboardAvoidingView, Platform, ScrollView, TouchableOpacity, Dimensions, ImageBackground, TextInput, TextInputProps } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { ProgressBar } from '@/components/ui/ProgressBar';
@@ -9,7 +8,7 @@ import { TopHeader } from '@/components/ui/TopHeader';
 import { Toast } from '@/components/ui/Toast';
 import { useAuth } from '@/context/AuthContext';
 
-const { height, width } = Dimensions.get('window');
+const { width } = Dimensions.get('window');
 
 type Gender = 'female' | 'male';
 
@@ -19,27 +18,48 @@ const GENDER_OPTIONS: { id: Gender; label: string; icon: keyof typeof Ionicons.g
 ];
 
 // Embedded custom glass-native input purely for this visual environment
-const GlassInput = ({ label, icon, ...props }: any) => {
+type GlassInputProps = TextInputProps & {
+  label: string;
+  icon?: keyof typeof Ionicons.glyphMap;
+};
+
+const GlassInput = ({ label, icon, secureTextEntry, style, ...props }: GlassInputProps) => {
   const [isFocused, setIsFocused] = useState(false);
+  const [isPasswordVisible, setIsPasswordVisible] = useState(false);
+  const isPasswordField = Boolean(secureTextEntry);
+
   return (
     <View style={styles.inputContainer}>
       <Text style={styles.inputLabel}>{label}</Text>
       <View style={[styles.inputWrapper, isFocused && styles.inputWrapperFocused]}>
         {icon && <Ionicons name={icon} size={20} color={isFocused ? '#FFFFFF' : 'rgba(255,255,255,0.4)'} style={{ marginRight: 12 }} />}
         <TextInput
-          style={styles.input}
+          style={[styles.input, style]}
           placeholderTextColor="rgba(255,255,255,0.3)"
           onFocus={() => setIsFocused(true)}
           onBlur={() => setIsFocused(false)}
+          secureTextEntry={isPasswordField && !isPasswordVisible}
           {...props}
         />
+        {isPasswordField && (
+          <TouchableOpacity
+            accessibilityLabel={isPasswordVisible ? 'Hide password' : 'Show password'}
+            onPress={() => setIsPasswordVisible((current) => !current)}
+            hitSlop={10}
+          >
+            <Ionicons
+              name={isPasswordVisible ? 'eye-off-outline' : 'eye-outline'}
+              size={20}
+              color={isFocused ? '#FFFFFF' : 'rgba(255,255,255,0.6)'}
+            />
+          </TouchableOpacity>
+        )}
       </View>
     </View>
   );
 };
 
 export default function SignupStep1() {
-  const router = useRouter();
   const { signup, isLoading } = useAuth();
 
   const [name, setName] = useState('');
@@ -100,13 +120,13 @@ export default function SignupStep1() {
               </View>
 
               <View style={styles.header}>
-                <Text style={styles.title}>Let's get to know you</Text>
+                <Text style={styles.title}>Let us get to know you</Text>
                 <Text style={styles.subtitle}>Your journey to consistency starts here</Text>
               </View>
 
               <View style={styles.form}>
                 <GlassInput
-                  label="What's your name?"
+                  label="What is your name?"
                   icon="person-outline"
                   placeholder="Enter your name"
                   autoCapitalize="words"

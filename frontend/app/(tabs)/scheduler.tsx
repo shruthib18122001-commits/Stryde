@@ -21,6 +21,7 @@ import { useSchedule, Priority } from '@/context/ScheduleContext';
 import { useCoach } from '@/context/CoachContext';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ProfileTabButton } from '@/components/ui/ProfileTabButton';
+import { getTaskXp } from '@/utils/progress';
 
 const generateTimeSlots = () => {
   const slots = [];
@@ -52,7 +53,7 @@ export default function SchedulerScreen() {
   const [bonusStart, setBonusStart] = useState<string | null>(null);
   const [bonusEnd, setBonusEnd] = useState<string | null>(null);
 
-  const [isOptimizing, setIsOptimizing] = useState(false);
+  const isOptimizing = false;
   const [activePicker, setActivePicker] = useState<'nnStart' | 'nnEnd' | 'bonusStart' | 'bonusEnd' | null>(null);
 
   const getTimeString = (start: string | null, end: string | null) => {
@@ -164,7 +165,7 @@ export default function SchedulerScreen() {
               </View>
 
               <Text style={styles.xpTip}>
-                {nnPriority} Non-Negotiable ~{nnPriority === 'P1' ? '300' : nnPriority === 'P2' ? '200' : '100'} XP base
+                {nnPriority} Non-Negotiable ~{getTaskXp('non-negotiable', nnPriority)} XP base
               </Text>
 
               <TouchableOpacity activeOpacity={0.8} onPress={handleAddNN} style={styles.addButtonWrap}>
@@ -217,7 +218,7 @@ export default function SchedulerScreen() {
               </View>
 
               <Text style={styles.xpTip}>
-                {bonusPriority} Bonus ~{bonusPriority === 'P1' ? '150' : bonusPriority === 'P2' ? '100' : '50'} XP base
+                {bonusPriority} Bonus ~{getTaskXp('bonus', bonusPriority)} XP base
               </Text>
 
               <TouchableOpacity activeOpacity={0.8} onPress={handleAddBonus} style={styles.addButtonWrap}>
