@@ -5,13 +5,36 @@ export type Level = {
   xpToNext: number | null;
 };
 
+export type RewardPriority = 'P1' | 'P2' | 'P3';
+export type RewardTaskType = 'non-negotiable' | 'bonus';
+
+export const BASELINE_HABIT_XP = 60;
+export const CONTINUOUS_HABIT_XP = 20;
+
+const TASK_XP_BY_TYPE: Record<RewardTaskType, Record<RewardPriority, number>> = {
+  'non-negotiable': {
+    P1: 140,
+    P2: 90,
+    P3: 50,
+  },
+  bonus: {
+    P1: 70,
+    P2: 45,
+    P3: 25,
+  },
+};
+
 export const LEVELS: Level[] = [
-  { id: 1, name: 'Foundation',        xpRequired: 0,    xpToNext: 800  },
-  { id: 2, name: 'Focus Warrior',     xpRequired: 800,  xpToNext: 1600 },
-  { id: 3, name: 'Focus Master',      xpRequired: 2400, xpToNext: 2400 },
-  { id: 4, name: 'Elite Performer',   xpRequired: 4800, xpToNext: 3200 },
-  { id: 5, name: 'Consistency Legend', xpRequired: 8000, xpToNext: null },
+  { id: 1, name: 'Foundation',         xpRequired: 0,     xpToNext: 1200 },
+  { id: 2, name: 'Focus Warrior',      xpRequired: 1200,  xpToNext: 2400 },
+  { id: 3, name: 'Focus Master',       xpRequired: 3600,  xpToNext: 4000 },
+  { id: 4, name: 'Elite Performer',    xpRequired: 7600,  xpToNext: 6400 },
+  { id: 5, name: 'Consistency Legend', xpRequired: 14000, xpToNext: null },
 ];
+
+export function getTaskXp(type: RewardTaskType, priority: RewardPriority) {
+  return TASK_XP_BY_TYPE[type][priority];
+}
 
 export function getCurrentLevelIndex(xp: number) {
   let idx = 0;

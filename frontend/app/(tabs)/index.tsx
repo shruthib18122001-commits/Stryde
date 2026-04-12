@@ -1,22 +1,21 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Platform,
   Image,
   ImageBackground,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/context/AuthContext';
-import { useSchedule, Task as ScheduleTask } from '@/context/ScheduleContext';
+import { useSchedule } from '@/context/ScheduleContext';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ProfileTabButton } from '@/components/ui/ProfileTabButton';
-import { getCurrentLevel, computeStreak } from '@/utils/progress';
+import { BASELINE_HABIT_XP, getCurrentLevel, computeStreak } from '@/utils/progress';
 
 function getGreeting() {
   const h = new Date().getHours();
@@ -43,22 +42,24 @@ const HABIT_META: Record<string, { icon: keyof typeof Ionicons.glyphMap; label: 
 export default function HomeScreen() {
   const theme = useAppTheme();
   const { user } = useAuth();
-  const { tasks: scheduleTasks, toggleTask: toggleScheduleTask } = useSchedule();
+  const {
+    tasks: scheduleTasks,
+    habitCompletion,
+    toggleHabit,
+    toggleTask: toggleScheduleTask,
+  } = useSchedule();
 
   const firstName = user?.name?.split(' ')[0] ?? 'there';
   const habits = user?.habits ?? [];
-  const [completed, setCompleted] = useState<Record<string, boolean>>({});
-  
-  const toggle = (id: string) => setCompleted(prev => ({ ...prev, [id]: !prev[id] }));
-  const completedCount = Object.values(completed).filter(Boolean).length;
+  const completedCount = habits.filter((id) => habitCompletion[id]).length;
   const completedScheduleCount = scheduleTasks.filter(t => t.completed).length;
   
   const totalItems = habits.length + scheduleTasks.length;
   const totalCompleted = completedCount + completedScheduleCount;
   const allComplete = totalItems > 0 && totalCompleted === totalItems;
 
-  const totalPossibleXp = (habits.length * 150) + scheduleTasks.reduce((acc, t) => acc + t.xp, 0);
-  const currentXp = (completedCount * 150) + scheduleTasks.filter(t => t.completed).reduce((acc, t) => acc + t.xp, 0);
+  const totalPossibleXp = (habits.length * BASELINE_HABIT_XP) + scheduleTasks.reduce((acc, t) => acc + t.xp, 0);
+  const currentXp = (completedCount * BASELINE_HABIT_XP) + scheduleTasks.filter(t => t.completed).reduce((acc, t) => acc + t.xp, 0);
 
   const bgImageSource = user?.gender === 'male'
     ? require('@/assets/images/header-bg-blue.png')
@@ -132,7 +133,7 @@ export default function HomeScreen() {
                   colors={['#D97706', '#B45309']}
                   style={st.heroBadgeGradient}
                 >
-                  <Text style={st.heroBadgeText}>LV 3</Text>
+                  <Text style={st.heroBadgeText}>{`LV ${currentLevel.id}`}</Text>
                 </LinearGradient>
               </View>
             </View>
@@ -231,20 +232,20 @@ export default function HomeScreen() {
                 <Ionicons name="compass-outline" size={48} color="rgba(255,255,255,0.3)" />
                 <Text style={[st.sectionTitle, { marginTop: 16, fontSize: 18 }]}>No Habits</Text>
                 <Text style={{ color: 'rgba(255,255,255,0.6)', textAlign: 'center', marginTop: 8 }}>
-                  You haven't equipped any baseline habits yet.
+                  You have not equipped any baseline habits yet.
                 </Text>
               </View>
             ) : (
               habits.map((habitId) => {
                 const meta = HABIT_META[habitId];
                 if (!meta) return null;
-                const done = !!completed[habitId];
+                const done = !!habitCompletion[habitId];
 
                 return (
                   <TouchableOpacity
                     key={habitId}
                     activeOpacity={0.8}
-                    onPress={() => toggle(habitId)}
+                    onPress={() => toggleHabit(habitId)}
                     style={[st.questRow, { opacity: done ? 0.6 : 1 }]}
                   >
                     <LinearGradient colors={['#3F523C', '#2A3628']} style={st.questIconBox}>
@@ -261,7 +262,7 @@ export default function HomeScreen() {
                       </View>
                     </View>
                     <View style={st.actionGroup}>
-                      <Text style={st.questRewardText}>+150 XP</Text>
+                      <Text style={st.questRewardText}>+{BASELINE_HABIT_XP} XP</Text>
                       <LinearGradient
                         colors={done ? ['#374151', '#1F2937'] : ['#65A30D', '#4D7C0F']}
                         style={st.chevronPill}

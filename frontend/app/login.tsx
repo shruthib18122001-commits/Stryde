@@ -1,37 +1,57 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, KeyboardAvoidingView, Platform, Dimensions, ImageBackground, TouchableOpacity, TextInput } from 'react-native';
+import { View, Text, StyleSheet, KeyboardAvoidingView, Platform, Dimensions, ImageBackground, TouchableOpacity, TextInput, TextInputProps } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { TopHeader } from '@/components/ui/TopHeader';
 import { Toast } from '@/components/ui/Toast';
 import { useAuth } from '@/context/AuthContext';
 
-const { height, width } = Dimensions.get('window');
+const { width } = Dimensions.get('window');
 
 // Embedded custom glass-native input purely for this visual environment
-const GlassInput = ({ label, icon, ...props }: any) => {
+type GlassInputProps = TextInputProps & {
+  label: string;
+  icon: keyof typeof Ionicons.glyphMap;
+};
+
+const GlassInput = ({ label, icon, secureTextEntry, style, ...props }: GlassInputProps) => {
   const [isFocused, setIsFocused] = useState(false);
+  const [isPasswordVisible, setIsPasswordVisible] = useState(false);
+  const isPasswordField = Boolean(secureTextEntry);
+
   return (
     <View style={styles.inputContainer}>
       <Text style={styles.inputLabel}>{label}</Text>
       <View style={[styles.inputWrapper, isFocused && styles.inputWrapperFocused]}>
         <Ionicons name={icon} size={20} color={isFocused ? '#FFFFFF' : 'rgba(255,255,255,0.4)'} style={{ marginRight: 12 }} />
         <TextInput
-          style={styles.input}
+          style={[styles.input, style]}
           placeholderTextColor="rgba(255,255,255,0.3)"
           onFocus={() => setIsFocused(true)}
           onBlur={() => setIsFocused(false)}
+          secureTextEntry={isPasswordField && !isPasswordVisible}
           {...props}
         />
+        {isPasswordField && (
+          <TouchableOpacity
+            accessibilityLabel={isPasswordVisible ? 'Hide password' : 'Show password'}
+            onPress={() => setIsPasswordVisible((current) => !current)}
+            hitSlop={10}
+          >
+            <Ionicons
+              name={isPasswordVisible ? 'eye-off-outline' : 'eye-outline'}
+              size={20}
+              color={isFocused ? '#FFFFFF' : 'rgba(255,255,255,0.6)'}
+            />
+          </TouchableOpacity>
+        )}
       </View>
     </View>
   );
 };
 
 export default function LoginScreen() {
-  const router = useRouter();
   const { login, isLoading } = useAuth();
 
   const [email, setEmail] = useState('');

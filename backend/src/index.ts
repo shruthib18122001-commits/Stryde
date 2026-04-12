@@ -3,6 +3,7 @@ import cors from 'cors';
 import sqlite3 from 'sqlite3';
 import { open } from 'sqlite';
 import path from 'path';
+import { CONTINUOUS_TASK_XP, getSuggestedTaskXp, Priority, TaskType } from './progression';
 
 const app = express();
 const port = process.env.PORT || 3000;
@@ -31,6 +32,17 @@ let db: any;
       gender TEXT,
       xp INTEGER DEFAULT 0,
       streak INTEGER DEFAULT 0
+    )
+  `);
+
+  await db.exec(`
+    CREATE TABLE IF NOT EXISTS daily_progress (
+      user_id TEXT NOT NULL,
+      date TEXT NOT NULL,
+      percent INTEGER DEFAULT 0,
+      completed_items INTEGER DEFAULT 0,
+      total_items INTEGER DEFAULT 0,
+      PRIMARY KEY (user_id, date)
     )
   `);
 
@@ -207,6 +219,75 @@ app.post('/api/auth/progress', async (req: Request, res: Response): Promise<any>
   }
 });
 
+app.put('/api/auth/daily-progress', async (req: Request, res: Response): Promise<any> => {
+  const { id, date, percent, completedItems, totalItems } = req.body;
+
+  if (!id || !date || percent == null) {
+    return res.status(400).json({ error: 'User id, date, and percent are required.' });
+  }
+
+  try {
+    await db.run(
+      `
+        INSERT INTO daily_progress (user_id, date, percent, completed_items, total_items)
+        VALUES (?, ?, ?, ?, ?)
+        ON CONFLICT(user_id, date) DO UPDATE SET
+          percent = excluded.percent,
+          completed_items = excluded.completed_items,
+          total_items = excluded.total_items
+      `,
+      [id, date, percent, completedItems ?? 0, totalItems ?? 0]
+    );
+
+    res.status(200).json({
+      message: 'Daily progress saved',
+      progress: {
+        date,
+        percent,
+        completedItems: completedItems ?? 0,
+        totalItems: totalItems ?? 0
+      }
+    });
+  } catch (err) {
+    console.error('Database error saving daily progress:', err);
+    res.status(500).json({ error: 'Failed to save daily progress.' });
+  }
+});
+
+app.get('/api/auth/daily-progress/:id', async (req: Request, res: Response): Promise<any> => {
+  const { id } = req.params;
+  const year = Number(req.query.year);
+  const month = Number(req.query.month);
+
+  if (!id || !Number.isInteger(year) || !Number.isInteger(month) || month < 1 || month > 12) {
+    return res.status(400).json({ error: 'User id, year, and month are required.' });
+  }
+
+  const monthPrefix = `${year}-${`${month}`.padStart(2, '0')}`;
+
+  try {
+    const rows = await db.all(
+      `
+        SELECT date, percent
+        FROM daily_progress
+        WHERE user_id = ? AND date LIKE ?
+        ORDER BY date ASC
+      `,
+      [id, `${monthPrefix}-%`]
+    );
+
+    const history = rows.reduce((acc: Record<string, number>, row: { date: string; percent: number }) => {
+      acc[row.date] = row.percent;
+      return acc;
+    }, {});
+
+    res.status(200).json({ history });
+  } catch (err) {
+    console.error('Database error fetching daily progress:', err);
+    res.status(500).json({ error: 'Failed to fetch daily progress.' });
+  }
+});
+
 // Simulating an AI Agent State Machine
 function generateCoachResponse(userMsg: string, history: any[]): { text: string; quickReplies: string[]; suggestedTasks?: any[] } {
   const lowerMsg = userMsg.toLowerCase();
@@ -227,8 +308,8 @@ function generateCoachResponse(userMsg: string, history: any[]): { text: string;
       const priorityStr = match ? match[2].trim() : 'P3';
       const timePrefStr = match && match[3] ? match[3].trim().toLowerCase() : '';
 
-      const priority = priorityStr.includes('P1') ? 'P1' : priorityStr.includes('P2') ? 'P2' : 'P3';
-      const type = i < 2 ? 'non-negotiable' : 'bonus'; // Simulated split
+      const priority: Priority = priorityStr.includes('P1') ? 'P1' : priorityStr.includes('P2') ? 'P2' : 'P3';
+      const type: TaskType = i < 2 ? 'non-negotiable' : 'bonus'; // Simulated split
       
       const isContinuousTask = text.toLowerCase().includes('water') || text.toLowerCase().includes('hydrate') || text.toLowerCase().includes('posture');
       const isQuickTask = text.toLowerCase().includes('meditate') || text.toLowerCase().includes('read');
@@ -245,7 +326,7 @@ function generateCoachResponse(userMsg: string, history: any[]): { text: string;
             priority,
             type,
             completed: false,
-            xp: 50, // Smaller XP for continuous micro-tasks
+            xp: CONTINUOUS_TASK_XP,
             timeSlot: time
           });
         });
@@ -310,7 +391,7 @@ function generateCoachResponse(userMsg: string, history: any[]): { text: string;
           priority,
           type,
           completed: false,
-          xp: priority === 'P1' ? 300 : priority === 'P2' ? 200 : 100,
+          xp: getSuggestedTaskXp(type, priority),
           timeSlot
         });
       }
