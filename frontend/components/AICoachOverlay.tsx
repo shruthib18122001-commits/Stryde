@@ -20,6 +20,8 @@ import { useAuth } from '@/context/AuthContext';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import { useCoach } from '@/context/CoachContext';
 import { useSchedule, Task } from '@/context/ScheduleContext';
+import { usePlan } from '@/context/PlanContext';
+import { formatTimeSlot } from '@/utils/time';
 import Animated, { 
   useSharedValue, 
   useAnimatedStyle, 
@@ -47,7 +49,8 @@ export function AICoachOverlay() {
   const { user } = useAuth();
   const insets = useSafeAreaInsets();
   const { isChatOpen, setIsChatOpen, optimizationContext, clearOptimizationContext } = useCoach();
-  const { setTasks } = useSchedule();
+  const { setTasks, tasks: scheduleTasks } = useSchedule();
+  const { moodScore, todaysPlan } = usePlan();
   
   const [messages, setMessages] = useState<Message[]>([
     { 
@@ -96,6 +99,9 @@ export function AICoachOverlay() {
     setQuickReplies([]);
     setIsTyping(true);
 
+    // Use the most current task list: AI plan takes precedence then schedule tasks
+    const planForContext = todaysPlan.length > 0 ? todaysPlan : scheduleTasks;
+
     try {
       const response = await fetch(API_URL, {
         method: 'POST',
@@ -103,7 +109,9 @@ export function AICoachOverlay() {
         body: JSON.stringify({
           message: text.trim(),
           history: messages,
-          userId: user?.id || 'unknown'
+          userId: user?.id || 'unknown',
+          todaysPlan: planForContext,
+          moodScore: moodScore ?? 2,
         }),
       });
 
@@ -161,7 +169,7 @@ export function AICoachOverlay() {
               {suggested.map((t, idx) => (
                 <View key={idx} style={styles.planItem}>
                   <Text style={styles.planItemText}>• {t.text}</Text>
-                  <Text style={styles.planItemTime}>{t.timeSlot || 'Anytime'}</Text>
+                  <Text style={styles.planItemTime}>{formatTimeSlot(t.timeSlot)}</Text>
                 </View>
               ))}
               <TouchableOpacity 

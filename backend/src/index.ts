@@ -1,5 +1,11 @@
+import * as dotenv from "dotenv";
+dotenv.config();
+
 import express from "express";
 import type { Request, Response } from "express";
+import cors from "cors";
+import { generateDayPlan, chatWithCoach } from "./gemini";
+
 import {
   ChangePasswordBody,
   GetSettingsQuery,
@@ -12,8 +18,8 @@ import {
   SignupBody,
   TaskBody,
   UpdateTaskStatusBody,
-  UserBody,
 } from "./types";
+
 import {
   changeUserPassword,
   checktaskPrevioiusCompleted,
@@ -21,22 +27,19 @@ import {
   checkUserExistWithId,
   createSignupUser,
   createTask,
-  createTaskStatus,
-  createUser,
   getLevelData,
   getTask,
   getUserByEmail,
   getUserSettings,
   getUsersTask,
   levelsData,
-  testDB,
   updateTaskStatusWithReward,
   updateUserOnboarding,
   updateUserProfile,
   upsertUserSettings,
 } from "./database/prisma";
+
 import { TaskStatus } from "@prisma/client";
-import cors from "cors";
 
 export const app = express();
 const PORT = 3000;
@@ -52,6 +55,10 @@ app.use(
 app.get("/", (req: Request, res: Response) => {
   res.send("TypeScript API running 🚀");
 });
+
+function todayDate() {
+  return new Date().toISOString().split("T")[0];
+}
 
 app.post(
   "/api/auth/signup",
@@ -76,6 +83,7 @@ app.post(
       }
 
       const numericAge = Number(age) || 0;
+
       if (isNaN(numericAge)) {
         return res.status(400).json({
           error: "Age must be a number",
@@ -108,10 +116,14 @@ app.post(
             ? {
                 preferredStartTime:
                   newUser.core_user_settings.preferredStartTime,
-                preferredEndTime: newUser.core_user_settings.preferredEndTime,
-                notificationRules: newUser.core_user_settings.notificationRules,
-                focusGoalHours: newUser.core_user_settings.focusGoalHours,
-                sleepGoalHours: newUser.core_user_settings.sleepGoalHours,
+                preferredEndTime:
+                  newUser.core_user_settings.preferredEndTime,
+                notificationRules:
+                  newUser.core_user_settings.notificationRules,
+                focusGoalHours:
+                  newUser.core_user_settings.focusGoalHours,
+                sleepGoalHours:
+                  newUser.core_user_settings.sleepGoalHours,
               }
             : null,
         },
@@ -193,17 +205,16 @@ app.post(
   "/api/auth/onboarding",
   async (req: Request<{}, {}, OnboardingBody>, res: Response) => {
     console.log("onboarding called");
+
     try {
       const { id, goal, productive_times, habits } = req.body;
 
-      // Validation
       if (!id) {
         return res.status(400).json({
           error: "User ID is required",
         });
       }
 
-      // Check user exists
       const user = await checkUserExistWithId(id);
 
       if (!user) {
@@ -212,7 +223,6 @@ app.post(
         });
       }
 
-      // Update onboarding data
       const updatedUser = await updateUserOnboarding(
         id,
         goal,
@@ -248,7 +258,7 @@ app.post(
   "/addLevelsData",
   async (req: Request<{}, {}, TaskBody>, res: Response) => {
     await levelsData();
-    return res.send(200);
+    return res.sendStatus(200);
   },
 );
 
@@ -258,7 +268,6 @@ app.post(
     try {
       const { userId, title, taskStatus, description, priority } = req.body;
 
-      // Validation
       if (!userId) {
         return res.status(400).json({
           message: "userId is required",
@@ -270,6 +279,7 @@ app.post(
           message: "title is required",
         });
       }
+
       if (
         priority !== undefined &&
         priority !== 0 &&
@@ -280,6 +290,7 @@ app.post(
           message: "priority must be 0, 1, or 2",
         });
       }
+
       if (
         taskStatus !== undefined &&
         taskStatus !== TaskStatus.TODO &&
@@ -291,8 +302,7 @@ app.post(
         });
       }
 
-      // Check if user exists
-      let user = await checkUserExistWithId(userId);
+      const user = await checkUserExistWithId(userId);
 
       if (!user) {
         return res.status(404).json({
@@ -300,7 +310,6 @@ app.post(
         });
       }
 
-      // Create task
       const newTask = await createTask(
         userId,
         title,
@@ -309,8 +318,6 @@ app.post(
         priority,
       );
 
-      console.log("task: ", newTask);
-      // Send response
       return res.status(201).json({
         message: "Task created successfully",
         task: {
@@ -386,12 +393,12 @@ app.post(
       let xpAdded = 0;
       let completedHistory = null;
       let timeSpent: number | null = null;
+
       if (status === TaskStatus.DONE) {
         completedHistory = await checktaskPrevioiusCompleted(taskId);
 
         if (!completedHistory) {
           const currentLevel = await getLevelData(user.xp);
-
           const reward = currentLevel?.reward ?? 0;
           const bonus = currentLevel?.bonus ?? 0;
 
@@ -403,6 +410,7 @@ app.post(
           timeSpent = Number((diffMs / (1000 * 60 * 60)).toFixed(2));
         }
       }
+
       const result = await updateTaskStatusWithReward(
         completedHistory,
         taskId,
@@ -453,8 +461,57 @@ app.post(
   },
 );
 
+app.get("/api/plans/today", async (req: Request, res: Response) => {
+  const { userId } = req.query;
+
+  if (!userId) {
+    return res.status(400).json({ error: "userId is required" });
+  }
+
+  return res.status(200).json({ exists: false });
+});
+
+app.post("/api/ai/plan", async (req: Request, res: Response) => {
+  const { userId, moodScore, date, existingTasks } = req.body;
+
+  if (!userId || moodScore == null) {
+    return res.status(400).json({ error: "userId and moodScore are required" });
+  }
+
+  try {
+    const user = await checkUserExistWithId(Number(userId));
+
+    if (!user) {
+      return res.status(404).json({ error: "User not found." });
+    }
+
+    const planData = await generateDayPlan(
+      {
+        ...user,
+        id: Number(user.id),
+      },
+      moodScore,
+      date || todayDate(),
+      existingTasks || [],
+    );
+
+    return res.status(200).json({
+      morningMessage: planData.morningMessage,
+      reasoning: planData.reasoning,
+      tasks: planData.tasks || [],
+    });
+  } catch (err) {
+    console.error("[AI PLAN] Error:", err);
+    return res.status(500).json({ error: "Failed to generate plan." });
+  }
+});
+
+app.post("/api/plans/save", async (req: Request, res: Response) => {
+  return res.status(200).json({ message: "Plan saved." });
+});
+
 app.post("/api/coach/chat", async (req: Request, res: Response) => {
-  const { message, history, userId } = req.body;
+  const { message, history, userId, todaysPlan, moodScore } = req.body;
 
   if (!message) {
     return res.status(400).json({
@@ -463,43 +520,51 @@ app.post("/api/coach/chat", async (req: Request, res: Response) => {
   }
 
   try {
-    // simulate delay
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+    let userContext: any = {
+      name: "User",
+      goal: "",
+      habits: [],
+      productive_times: [],
+      xp: 0,
+    };
 
-    const lowerMsg = message.toLowerCase();
-
-    let text = "";
-    let quickReplies: string[] = [];
-    let suggestedTasks: any[] | undefined;
-
-    if (lowerMsg.includes("optimize")) {
-      text = "I've optimized your plan based on priorities and time slots.";
-      quickReplies = ["Looks good", "Change it"];
-      suggestedTasks = [];
-    } else if (lowerMsg.includes("tired")) {
-      text = "You seem tired. Focus on one small task today to keep momentum.";
-      quickReplies = ["Give me a small task", "Reschedule"];
-    } else {
-      text = "Tell me your plan and I’ll help you optimize it.";
-      quickReplies = ["Optimize my plan", "I'm tired"];
+    if (userId) {
+      const user = await checkUserExistWithId(Number(userId));
+      if (user) {
+        userContext = {
+          ...user,
+          id: Number(user.id),
+        };
+      }
     }
+
+    const responseData = await chatWithCoach(
+      message,
+      history || [],
+      userContext,
+      todaysPlan || [],
+      moodScore,
+    );
 
     const aiMessage = {
       id: `ai_${Date.now()}`,
       role: "ai",
-      text,
+      text: responseData.text,
       timestamp: new Date().toISOString(),
-      metadata: suggestedTasks ? { suggestedTasks } : undefined,
+      metadata:
+        responseData.suggestedTasks && responseData.suggestedTasks.length > 0
+          ? { suggestedTasks: responseData.suggestedTasks }
+          : undefined,
     };
 
     return res.status(200).json({
       message: aiMessage,
-      quickReplies,
+      quickReplies: responseData.quickReplies,
     });
   } catch (err) {
-    console.error("Error in coach chat:", err);
+    console.error("[COACH CHAT] Error:", err);
     return res.status(500).json({
-      error: "Failed to generate response",
+      error: "Failed to generate coaching response.",
     });
   }
 });
@@ -777,8 +842,6 @@ app.post(
   },
 );
 
-// * GET requests
-
 app.get(
   "/api/task/getUsersTasks",
   async (req: Request<{}, {}, {}, { userId: string }>, res: Response) => {
@@ -799,7 +862,7 @@ app.get(
         });
       }
 
-      let usersTasks = await getUsersTask(numericUserId);
+      const usersTasks = await getUsersTask(numericUserId);
 
       const formattedTasks = usersTasks.map((task) => ({
         taskId: Number(task.id),
@@ -852,7 +915,8 @@ app.get(
         });
       }
 
-      let level = await getLevelData(user.xp);
+      const level = await getLevelData(user.xp);
+
       return res.status(200).json({
         message: "User data fetched successfully",
         user: {

@@ -9,6 +9,8 @@ interface User {
   productive_times?: string[];
   habits?: string[];
   gender?: "male" | "female" | "prefer_not_to_say" | string;
+  xp?: number;
+  streak?: number;
 }
 
 interface UserSettings {
@@ -32,6 +34,7 @@ interface AuthContextType {
     productive_times: string[];
     habits: string[];
   }) => Promise<void>;
+  updateProgress: (xp: number, streak: number) => void;
   loadSettings: () => Promise<void>;
   saveSettings: (settings: UserSettings) => Promise<void>;
   updateProfile: (data: {
@@ -219,6 +222,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         goal: data.user.goal,
         productive_times: normalizeStringArray(data.user.productive_times),
         habits: normalizeStringArray(data.user.habits),
+        xp: data.user.xp ?? user.xp ?? 0,
+        streak: data.user.streak ?? user.streak ?? 0,
       });
     } finally {
       setIsLoading(false);
@@ -281,8 +286,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         gender: data.user.gender,
         productive_times: normalizeStringArray(data.user.productive_times),
         habits: normalizeStringArray(data.user.habits),
+        xp: data.user.xp ?? 0,
+        streak: data.user.streak ?? 0,
       };
 
+      await new Promise((resolve) => setTimeout(resolve, 500));
       setUser(nextUser);
 
       if (data.user.settings) {
@@ -314,6 +322,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       } else {
         setSettings(null);
       }
+    } catch (err) {
+      throw err;
     } finally {
       setIsLoading(false);
     }
@@ -350,8 +360,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         gender: data.user.gender,
         productive_times: normalizeStringArray(data.user.productive_times),
         habits: normalizeStringArray(data.user.habits),
+        xp: data.user.xp ?? 0,
+        streak: data.user.streak ?? 0,
       };
 
+      await new Promise((resolve) => setTimeout(resolve, 500));
       setUser(nextUser);
 
       if (data.user.settings) {
@@ -383,6 +396,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       } else {
         setSettings(null);
       }
+    } catch (err) {
+      throw err;
     } finally {
       setIsLoading(false);
     }
@@ -419,10 +434,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         gender: data.user.gender,
         productive_times: normalizeStringArray(data.user.productive_times),
         habits: normalizeStringArray(data.user.habits),
+        xp: data.user.xp ?? user.xp ?? 0,
+        streak: data.user.streak ?? user.streak ?? 0,
       });
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const updateProgress = (xp: number, streak: number) => {
+    setUser((currentUser) => {
+      if (!currentUser) return currentUser;
+      return { ...currentUser, xp, streak };
+    });
   };
 
   const logout = async () => {
@@ -442,6 +466,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         login,
         signup,
         saveOnboarding,
+        updateProgress,
         loadSettings,
         saveSettings,
         updateProfile,

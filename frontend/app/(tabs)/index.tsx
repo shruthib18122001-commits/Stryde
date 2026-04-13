@@ -12,10 +12,12 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/context/AuthContext';
-import { useSchedule, Task as ScheduleTask } from '@/context/ScheduleContext';
+import { useSchedule, Task } from '@/context/ScheduleContext';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ProfileTabButton } from '@/components/ui/ProfileTabButton';
+import { getCurrentLevel, computeStreak } from '@/utils/progress';
+import { formatTimeSlot } from '@/utils/time';
 
 function getGreeting() {
   const h = new Date().getHours();
@@ -28,6 +30,24 @@ function getFormattedDate() {
   return new Date().toLocaleDateString('en-US', {
     weekday: 'long', month: 'long', day: 'numeric',
   });
+}
+
+// Helper to parse "9:00 AM – 10:30 AM" or "9:00 AM" into sortable minutes
+function parseTimeToMinutes(timeSlotInput?: any): number {
+  const timeStr = formatTimeSlot(timeSlotInput);
+  if (timeStr === 'Anytime' || timeStr === 'Scheduled') return 9999; 
+  
+  const match = timeStr.match(/(\d+):(\d+)\s*(AM|PM)/i);
+  if (!match) return 9999;
+  
+  let hours = parseInt(match[1]);
+  const minutes = parseInt(match[2]);
+  const ampm = match[3].toUpperCase();
+  
+  if (ampm === 'PM' && hours < 12) hours += 12;
+  if (ampm === 'AM' && hours === 12) hours = 0;
+  
+  return hours * 60 + minutes;
 }
 
 const HABIT_META: Record<string, { icon: keyof typeof Ionicons.glyphMap; label: string; duration: string; maxDots: number }> = {
@@ -52,16 +72,50 @@ export default function HomeScreen() {
   const completedCount = Object.values(completed).filter(Boolean).length;
   const completedScheduleCount = scheduleTasks.filter(t => t.completed).length;
   
-  const totalItems = habits.length + scheduleTasks.length;
-  const totalCompleted = completedCount + completedScheduleCount;
+  // Categorize and Sort Tasks
+  const sortedTasks = [...scheduleTasks].sort((a, b) => 
+    parseTimeToMinutes(a.timeSlot) - parseTimeToMinutes(b.timeSlot)
+  );
+
+  const baselinesFromPlan = sortedTasks.filter(t => t.category === 'habit');
+  
+  // Fallback: If no AI-scheduled habits exist, show static habits from user profile
+  const baselines = baselinesFromPlan.length > 0 
+    ? baselinesFromPlan 
+    : (user?.habits || []).map((hId: string) => {
+        const meta = HABIT_META[hId];
+        return {
+          id: `static_${hId}`,
+          text: meta?.label || hId,
+          category: 'habit',
+          type: 'non-negotiable',
+          timeSlot: 'Anytime',
+          completed: !!completed[hId],
+          xp: 150
+        } as Task;
+      });
+
+  const nonNegotiables = sortedTasks.filter(t => 
+    (t.category === 'task' || t.category === undefined) && t.type === 'non-negotiable'
+  );
+  const bonusQuests = sortedTasks.filter(t => 
+    (t.category === 'task' || t.category === undefined) && t.type === 'bonus'
+  );
+
+  const displayTasks = [...baselines, ...nonNegotiables, ...bonusQuests];
+  const totalItems = displayTasks.length;
+  const totalCompleted = displayTasks.filter(t => t.completed).length;
   const allComplete = totalItems > 0 && totalCompleted === totalItems;
 
-  const totalPossibleXp = (habits.length * 150) + scheduleTasks.reduce((acc, t) => acc + t.xp, 0);
-  const currentXp = (completedCount * 150) + scheduleTasks.filter(t => t.completed).reduce((acc, t) => acc + t.xp, 0);
+  const totalPossibleXp = displayTasks.reduce((acc, t) => acc + (t.xp || 0), 0);
+  const currentXp = displayTasks.filter(t => t.completed).reduce((acc, t) => acc + (t.xp || 0), 0);
 
   const bgImageSource = user?.gender === 'male'
     ? require('@/assets/images/header-bg-blue.png')
     : require('@/assets/images/header-bg.png');
+
+  const currentLevel = getCurrentLevel(user?.xp ?? 0);
+  const streak = user?.streak ?? computeStreak(user?.xp ?? currentXp);
 
   const avatarSource = user?.gender === 'male' 
     ? require('@/assets/images/avatar-male.png') 
@@ -151,14 +205,14 @@ export default function HomeScreen() {
                       colors={['#22C55E', '#16A34A']}
                       style={st.microBadge}
                     >
-                      <Text style={st.microBadgeText}>LV 3</Text>
+                      <Text style={st.microBadgeText}>{`LV ${currentLevel.id}`}</Text>
                     </LinearGradient>
                   </View>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
                     <Text style={st.energyStats}>
                       {currentXp} / {totalPossibleXp} XP
                     </Text>
-                    <Text style={st.streakText}>🔥 2-Day Streak</Text>
+                    <Text style={st.streakText}>🔥 {streak}-Day Streak</Text>
                   </View>
                 </View>
               </View>
@@ -183,11 +237,12 @@ export default function HomeScreen() {
 
           {/* ── Active Quests ── */}
           <View style={st.questsWrapper}>
-            {/* ── Non-Negotiable Tasks ── */}
-            {scheduleTasks.filter(t => t.type === 'non-negotiable').length > 0 && (
+            
+            {/* 1. Baselines (Habits) */}
+            {baselines.length > 0 && (
               <View style={{ marginBottom: 24 }}>
-                <Text style={st.sectionTitle}>Non-Negotiables</Text>
-                {scheduleTasks.filter(t => t.type === 'non-negotiable').map((task) => (
+                <Text style={st.sectionTitle}>Baseline Habits</Text>
+                {baselines.map((task) => (
                   <TouchableOpacity
                     key={task.id}
                     activeOpacity={0.8}
@@ -195,15 +250,15 @@ export default function HomeScreen() {
                     style={[st.questRow, { opacity: task.completed ? 0.6 : 1, borderColor: task.completed ? 'transparent' : theme.primary + '40' }]}
                   >
                     <LinearGradient colors={['#3F523C', '#2A3628']} style={st.questIconBox}>
-                      <Ionicons name="flash-outline" size={22} color={theme.primary} />
+                      <Ionicons name="leaf-outline" size={22} color="#86EFAC" />
                     </LinearGradient>
                     <View style={st.questTextGroup}>
                       <Text style={[st.questLabel, { textDecorationLine: task.completed ? 'line-through' : 'none' }]}>
                         {task.text}
                       </Text>
                       <View style={st.questMetaRow}>
-                        <Text style={[st.priorityTag, { color: theme.primary }]}>{task.priority}</Text>
-                        <Text style={st.questDuration}>Must complete</Text>
+                        <Ionicons name="time-outline" size={12} color="rgba(255,255,255,0.5)" />
+                        <Text style={st.questDuration}>{formatTimeSlot(task.timeSlot)}</Text>
                       </View>
                     </View>
                     <View style={st.actionGroup}>
@@ -220,61 +275,49 @@ export default function HomeScreen() {
               </View>
             )}
 
-            {/* ── Baseline Habits ── */}
-            <Text style={st.sectionTitle}>Baseline Habits</Text>
-            {habits.length === 0 ? (
-              <View style={[st.glassCard, { alignItems: 'center', padding: 32, marginBottom: 20 }]}>
-                <Ionicons name="compass-outline" size={48} color="rgba(255,255,255,0.3)" />
-                <Text style={[st.sectionTitle, { marginTop: 16, fontSize: 18 }]}>No Habits</Text>
-                <Text style={{ color: 'rgba(255,255,255,0.6)', textAlign: 'center', marginTop: 8 }}>
-                  You haven't equipped any baseline habits yet.
-                </Text>
-              </View>
-            ) : (
-              habits.map((habitId) => {
-                const meta = HABIT_META[habitId];
-                if (!meta) return null;
-                const done = !!completed[habitId];
-
-                return (
+            {/* 2. Non-Negotiable Tasks */}
+            {nonNegotiables.length > 0 && (
+              <View style={{ marginBottom: 24 }}>
+                <Text style={st.sectionTitle}>Non-Negotiables</Text>
+                {nonNegotiables.map((task) => (
                   <TouchableOpacity
-                    key={habitId}
+                    key={task.id}
                     activeOpacity={0.8}
-                    onPress={() => toggle(habitId)}
-                    style={[st.questRow, { opacity: done ? 0.6 : 1 }]}
+                    onPress={() => toggleScheduleTask(task.id)}
+                    style={[st.questRow, { opacity: task.completed ? 0.6 : 1, borderColor: task.completed ? 'transparent' : theme.primary + '40' }]}
                   >
-                    <LinearGradient colors={['#3F523C', '#2A3628']} style={st.questIconBox}>
-                      <Ionicons name={meta.icon} size={22} color="#86EFAC" />
+                    <LinearGradient colors={['#4B3F2F', '#332A1E']} style={st.questIconBox}>
+                      <Ionicons name="star" size={22} color="#FDE047" />
                     </LinearGradient>
                     <View style={st.questTextGroup}>
-                      <Text style={[st.questLabel, { textDecorationLine: done ? 'line-through' : 'none' }]}>
-                        {meta.label}
+                      <Text style={[st.questLabel, { textDecorationLine: task.completed ? 'line-through' : 'none' }]}>
+                        ⭐ {task.text}
                       </Text>
                       <View style={st.questMetaRow}>
                         <Ionicons name="time-outline" size={12} color="rgba(255,255,255,0.5)" />
-                        <Text style={st.questDuration}>{meta.duration}</Text>
-                        {!done && renderDots(meta.maxDots)}
+                        <Text style={st.questDuration}>{formatTimeSlot(task.timeSlot)}</Text>
+                        <Text style={[st.priorityTag, { color: theme.primary, marginLeft: 8 }]}>{task.priority}</Text>
                       </View>
                     </View>
                     <View style={st.actionGroup}>
-                      <Text style={st.questRewardText}>+150 XP</Text>
+                      <Text style={st.questRewardText}>+{task.xp} XP</Text>
                       <LinearGradient
-                        colors={done ? ['#374151', '#1F2937'] : ['#65A30D', '#4D7C0F']}
+                        colors={task.completed ? ['#374151', '#1F2937'] : ['#65A30D', '#4D7C0F']}
                         style={st.chevronPill}
                       >
-                        <Ionicons name="chevron-forward" size={16} color={done ? "rgba(255,255,255,0.4)" : "#D9F99D"} />
+                        <Ionicons name="checkmark-circle-outline" size={16} color={task.completed ? theme.primary : "#D9F99D"} />
                       </LinearGradient>
                     </View>
                   </TouchableOpacity>
-                );
-              })
+                ))}
+              </View>
             )}
 
-            {/* ── Bonus Tasks ── */}
-            {scheduleTasks.filter(t => t.type === 'bonus').length > 0 && (
-              <View style={{ marginTop: 24 }}>
+            {/* 3. Bonus Quests */}
+            {bonusQuests.length > 0 && (
+              <View style={{ marginBottom: 24 }}>
                 <Text style={st.sectionTitle}>Bonus Quests</Text>
-                {scheduleTasks.filter(t => t.type === 'bonus').map((task) => (
+                {bonusQuests.map((task) => (
                   <TouchableOpacity
                     key={task.id}
                     activeOpacity={0.8}
@@ -289,8 +332,8 @@ export default function HomeScreen() {
                         {task.text}
                       </Text>
                       <View style={st.questMetaRow}>
-                        <Text style={[st.priorityTag, { color: '#88C0D0' }]}>{task.priority}</Text>
-                        <Text style={st.questDuration}>Optional bonus</Text>
+                        <Ionicons name="time-outline" size={12} color="rgba(255,255,255,0.5)" />
+                        <Text style={st.questDuration}>{formatTimeSlot(task.timeSlot)}</Text>
                       </View>
                     </View>
                     <View style={st.actionGroup}>
