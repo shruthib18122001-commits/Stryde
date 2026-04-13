@@ -58,3 +58,16 @@ export type SaveSettingsBody = {
   focusGoalHours?: number;
   sleepGoalHours?: number;
 };
+
+export type UpdateProfileBody = {
+  userId: number;
+  name: string;
+  age: number;
+  gender?: string;
+};
+
+export type ChangePasswordBody = {
+  userId: number;
+  currentPassword: string;
+  newPassword: string;
+};

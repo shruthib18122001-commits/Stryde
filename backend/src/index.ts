@@ -1,6 +1,11 @@
 import express from "express";
 import type { Request, Response } from "express";
-import { GetSettingsQuery, SaveSettingsBody } from "./types";
+import {
+  ChangePasswordBody,
+  GetSettingsQuery,
+  SaveSettingsBody,
+  UpdateProfileBody,
+} from "./types";
 import {
   LoginBody,
   OnboardingBody,
@@ -10,6 +15,7 @@ import {
   UserBody,
 } from "./types";
 import {
+  changeUserPassword,
   checktaskPrevioiusCompleted,
   checkUserExist,
   checkUserExistWithId,
@@ -26,6 +32,7 @@ import {
   testDB,
   updateTaskStatusWithReward,
   updateUserOnboarding,
+  updateUserProfile,
   upsertUserSettings,
 } from "./database/prisma";
 import { TaskStatus } from "@prisma/client";
@@ -50,17 +57,16 @@ app.post(
   "/api/auth/signup",
   async (req: Request<{}, {}, SignupBody>, res: Response) => {
     console.log("signup called");
+
     try {
       const { name, email, password, age, gender, timezone } = req.body;
 
-      // Validation
       if (!name || !email || !password || !gender) {
         return res.status(400).json({
           error: "Name, email, password, and gender are required",
         });
       }
 
-      // Check if user already exists
       const existingUser = await checkUserExist(email);
 
       if (existingUser) {
@@ -69,12 +75,18 @@ app.post(
         });
       }
 
-      // Create user
+      const numericAge = Number(age) || 0;
+      if (isNaN(numericAge)) {
+        return res.status(400).json({
+          error: "Age must be a number",
+        });
+      }
+
       const newUser = await createSignupUser(
         name,
         email,
         password,
-        age,
+        numericAge,
         gender,
         timezone,
       );
@@ -156,6 +168,15 @@ app.post(
           timezone: user.timezone,
           xp: user.xp,
           levelNo: level ? level.levelNo : 1,
+          settings: user.core_user_settings
+            ? {
+                preferredStartTime: user.core_user_settings.preferredStartTime,
+                preferredEndTime: user.core_user_settings.preferredEndTime,
+                notificationRules: user.core_user_settings.notificationRules,
+                focusGoalHours: user.core_user_settings.focusGoalHours,
+                sleepGoalHours: user.core_user_settings.sleepGoalHours,
+              }
+            : null,
         },
         token: "dummy_jwt_token_12345",
       });
@@ -637,6 +658,120 @@ app.get(
       console.error("Error fetching settings:", err);
       return res.status(500).json({
         error: "Failed to fetch settings",
+      });
+    }
+  },
+);
+
+app.post(
+  "/api/profile/update",
+  async (req: Request<{}, {}, UpdateProfileBody>, res: Response) => {
+    try {
+      const { userId, name, age, gender } = req.body;
+
+      if (!userId) {
+        return res.status(400).json({
+          error: "userId is required",
+        });
+      }
+
+      if (!name || !name.trim()) {
+        return res.status(400).json({
+          error: "Name is required",
+        });
+      }
+
+      if (age === undefined || age === null || isNaN(Number(age))) {
+        return res.status(400).json({
+          error: "Valid age is required",
+        });
+      }
+
+      const user = await checkUserExistWithId(userId);
+
+      if (!user) {
+        return res.status(404).json({
+          error: "User not found",
+        });
+      }
+
+      const updatedUser = await updateUserProfile(
+        userId,
+        name.trim(),
+        Number(age),
+        gender,
+      );
+
+      return res.status(200).json({
+        message: "Profile updated successfully",
+        user: {
+          id: Number(updatedUser.id),
+          name: updatedUser.name,
+          email: updatedUser.email,
+          age: updatedUser.age,
+          gender: updatedUser.gender,
+          goal: updatedUser.goal,
+          productive_times: updatedUser.productive_times,
+          habits: updatedUser.habits,
+          timezone: updatedUser.timezone,
+          xp: updatedUser.xp,
+        },
+      });
+    } catch (err) {
+      console.error("Error updating profile:", err);
+      return res.status(500).json({
+        error: "Failed to update profile",
+      });
+    }
+  },
+);
+
+app.post(
+  "/api/profile/change-password",
+  async (req: Request<{}, {}, ChangePasswordBody>, res: Response) => {
+    try {
+      const { userId, currentPassword, newPassword } = req.body;
+
+      if (!userId) {
+        return res.status(400).json({
+          error: "userId is required",
+        });
+      }
+
+      if (!currentPassword || !newPassword) {
+        return res.status(400).json({
+          error: "Current password and new password are required",
+        });
+      }
+
+      if (newPassword.length < 6) {
+        return res.status(400).json({
+          error: "New password must be at least 6 characters",
+        });
+      }
+
+      await changeUserPassword(userId, currentPassword, newPassword);
+
+      return res.status(200).json({
+        message: "Password updated successfully",
+      });
+    } catch (err: any) {
+      console.error("Error changing password:", err);
+
+      if (err.message === "User not found") {
+        return res.status(404).json({
+          error: "User not found",
+        });
+      }
+
+      if (err.message === "Current password is incorrect") {
+        return res.status(400).json({
+          error: "Current password is incorrect",
+        });
+      }
+
+      return res.status(500).json({
+        error: "Failed to change password",
       });
     }
   },

@@ -317,6 +317,55 @@ export async function upsertUserSettings(
   });
 }
 
+export async function updateUserProfile(
+  userId: number,
+  name: string,
+  age: number,
+  gender?: string,
+) {
+  return prisma.users.update({
+    where: {
+      id: BigInt(userId),
+    },
+    data: {
+      name,
+      age,
+      gender: gender || null,
+      updatedAt: new Date(),
+    },
+  });
+}
+
+export async function changeUserPassword(
+  userId: number,
+  currentPassword: string,
+  newPassword: string,
+) {
+  const user = await prisma.users.findUnique({
+    where: {
+      id: BigInt(userId),
+    },
+  });
+
+  if (!user) {
+    throw new Error("User not found");
+  }
+
+  if (user.passwordHash !== currentPassword) {
+    throw new Error("Current password is incorrect");
+  }
+
+  return prisma.users.update({
+    where: {
+      id: BigInt(userId),
+    },
+    data: {
+      passwordHash: newPassword,
+      updatedAt: new Date(),
+    },
+  });
+}
+
 export async function levelsData() {
   const levels = [
     {

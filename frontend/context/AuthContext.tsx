@@ -4,6 +4,7 @@ interface User {
   id: number;
   name: string;
   email: string;
+  age?: number;
   goal?: string;
   productive_times?: string[];
   habits?: string[];
@@ -33,6 +34,15 @@ interface AuthContextType {
   }) => Promise<void>;
   loadSettings: () => Promise<void>;
   saveSettings: (settings: UserSettings) => Promise<void>;
+  updateProfile: (data: {
+    name: string;
+    age: number;
+    gender?: string;
+  }) => Promise<void>;
+  changePassword: (data: {
+    currentPassword: string;
+    newPassword: string;
+  }) => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -176,6 +186,76 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   };
 
+  const updateProfile = async (profileData: {
+    name: string;
+    age: number;
+    gender?: string;
+  }) => {
+    if (!user) return;
+
+    setIsLoading(true);
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/profile/update`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          userId: user.id,
+          ...profileData,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Failed to update profile");
+      }
+
+      setUser({
+        ...user,
+        name: data.user.name,
+        age: data.user.age,
+        gender: data.user.gender,
+        goal: data.user.goal,
+        productive_times: normalizeStringArray(data.user.productive_times),
+        habits: normalizeStringArray(data.user.habits),
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const changePassword = async (dataToSend: {
+    currentPassword: string;
+    newPassword: string;
+  }) => {
+    if (!user) return;
+
+    setIsLoading(true);
+
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/api/profile/change-password`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            userId: user.id,
+            ...dataToSend,
+          }),
+        },
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Failed to change password");
+      }
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   const login = async (email: string, password?: string) => {
     setIsLoading(true);
 
@@ -196,6 +276,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         id: Number(data.user.id),
         name: data.user.name,
         email: data.user.email,
+        age: data.user.age,
         goal: data.user.goal,
         gender: data.user.gender,
         productive_times: normalizeStringArray(data.user.productive_times),
@@ -249,7 +330,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
           name: userData.name || "User",
           email: userData.email,
           password: userData.password || "password123",
-          age: 25,
+          age: userData.age ?? 25,
           gender: userData.gender || "prefer_not_to_say",
         }),
       });
@@ -264,6 +345,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         id: Number(data.user.id),
         name: data.user.name,
         email: data.user.email,
+        age: data.user.age,
         goal: data.user.goal,
         gender: data.user.gender,
         productive_times: normalizeStringArray(data.user.productive_times),
@@ -362,6 +444,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         saveOnboarding,
         loadSettings,
         saveSettings,
+        updateProfile,
+        changePassword,
         logout,
       }}
     >

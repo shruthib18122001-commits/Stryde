@@ -7,11 +7,13 @@ import React, { useEffect, useState } from "react";
 import {
   Alert,
   ImageBackground,
+  Modal,
   Platform,
   ScrollView,
   StyleSheet,
   Switch,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -36,7 +38,16 @@ type ToggleRowProps = {
 export default function SettingsScreen() {
   const router = useRouter();
   const theme = useAppTheme();
-  const { user, logout, settings, loadSettings, saveSettings } = useAuth();
+  const {
+    user,
+    logout,
+    settings,
+    loadSettings,
+    saveSettings,
+    updateProfile,
+    changePassword,
+    isLoading,
+  } = useAuth();
 
   const activeHabitsCount = user?.habits?.length ?? 0;
 
@@ -45,6 +56,16 @@ export default function SettingsScreen() {
   const [streakReminders, setStreakReminders] = useState(true);
   const [xpRewardsAlerts, setXpRewardsAlerts] = useState(true);
   const [aiCoachMessages, setAiCoachMessages] = useState(true);
+
+  const [editProfileVisible, setEditProfileVisible] = useState(false);
+  const [changePasswordVisible, setChangePasswordVisible] = useState(false);
+
+  const [editName, setEditName] = useState("");
+  const [editAge, setEditAge] = useState("");
+  const [editGender, setEditGender] = useState("prefer_not_to_say");
+
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
 
   useEffect(() => {
     if (!user) return;
@@ -63,6 +84,16 @@ export default function SettingsScreen() {
     setXpRewardsAlerts(settings.xpRewardsAlerts);
     setAiCoachMessages(settings.aiCoachMessages);
   }, [settings]);
+
+  useEffect(() => {
+    if (!user) return;
+
+    setEditName(user.name || "");
+    setEditAge(
+      user.age !== undefined && user.age !== null ? String(user.age) : "",
+    );
+    setEditGender(user.gender || "prefer_not_to_say");
+  }, [user]);
 
   const persistSettings = async (next: {
     twoFactor?: boolean;
@@ -86,6 +117,57 @@ export default function SettingsScreen() {
     user?.gender === "male"
       ? require("@/assets/images/header-bg-blue.png")
       : require("@/assets/images/header-bg.png");
+
+  const handleSaveProfile = async () => {
+    if (!editName.trim()) {
+      Alert.alert("Validation", "Name is required");
+      return;
+    }
+
+    if (!editAge.trim() || isNaN(Number(editAge))) {
+      Alert.alert("Validation", "Please enter a valid age");
+      return;
+    }
+
+    try {
+      await updateProfile({
+        name: editName.trim(),
+        age: Number(editAge),
+        gender: editGender,
+      });
+
+      setEditProfileVisible(false);
+      Alert.alert("Success", "Profile updated successfully");
+    } catch (err: any) {
+      Alert.alert("Error", err.message || "Failed to update profile");
+    }
+  };
+
+  const handleChangePassword = async () => {
+    if (!currentPassword || !newPassword) {
+      Alert.alert("Validation", "Please fill both password fields");
+      return;
+    }
+
+    if (newPassword.length < 6) {
+      Alert.alert("Validation", "New password must be at least 6 characters");
+      return;
+    }
+
+    try {
+      await changePassword({
+        currentPassword,
+        newPassword,
+      });
+
+      setCurrentPassword("");
+      setNewPassword("");
+      setChangePasswordVisible(false);
+      Alert.alert("Success", "Password updated successfully");
+    } catch (err: any) {
+      Alert.alert("Error", err.message || "Failed to change password");
+    }
+  };
 
   const handleSignOut = () => {
     if (Platform.OS === "web") {
@@ -215,9 +297,17 @@ export default function SettingsScreen() {
 
           <Text style={st.sectionHeading}>ACCOUNT</Text>
           <SectionCard>
-            <NavRow icon="person-outline" label="Edit Profile" onPress={noop} />
+            <NavRow
+              icon="person-outline"
+              label="Edit Profile"
+              onPress={() => setEditProfileVisible(true)}
+            />
             <View style={st.divider} />
-            <NavRow icon="key-outline" label="Change Password" onPress={noop} />
+            <NavRow
+              icon="key-outline"
+              label="Change Password"
+              onPress={() => setChangePasswordVisible(true)}
+            />
             <View style={st.divider} />
             <NavRow icon="mail-outline" label="Change Email" onPress={noop} />
             <View style={st.divider} />
@@ -326,6 +416,132 @@ export default function SettingsScreen() {
           <View style={{ height: 100 }} />
         </ScrollView>
       </SafeAreaView>
+
+      <Modal
+        visible={editProfileVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setEditProfileVisible(false)}
+      >
+        <View style={st.modalOverlay}>
+          <View style={st.modalCard}>
+            <Text style={st.modalTitle}>Edit Profile</Text>
+
+            <Text style={st.inputLabel}>Name</Text>
+            <TextInput
+              style={st.input}
+              value={editName}
+              onChangeText={setEditName}
+              placeholder="Enter name"
+              placeholderTextColor="rgba(255,255,255,0.35)"
+            />
+
+            <Text style={st.inputLabel}>Age</Text>
+            <TextInput
+              style={st.input}
+              value={editAge}
+              onChangeText={setEditAge}
+              placeholder="Enter age"
+              placeholderTextColor="rgba(255,255,255,0.35)"
+              keyboardType="numeric"
+            />
+
+            <Text style={st.inputLabel}>Gender</Text>
+            <View style={st.genderRow}>
+              {["male", "female", "prefer_not_to_say"].map((g) => (
+                <TouchableOpacity
+                  key={g}
+                  style={[
+                    st.genderChip,
+                    editGender === g && { borderColor: theme.primary },
+                  ]}
+                  onPress={() => setEditGender(g)}
+                >
+                  <Text
+                    style={[
+                      st.genderChipText,
+                      editGender === g && { color: theme.primary },
+                    ]}
+                  >
+                    {g}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <View style={st.modalActions}>
+              <TouchableOpacity
+                style={[st.modalButton, st.cancelButton]}
+                onPress={() => setEditProfileVisible(false)}
+              >
+                <Text style={st.cancelButtonText}>Cancel</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[st.modalButton, st.saveButton]}
+                onPress={handleSaveProfile}
+                disabled={isLoading}
+              >
+                <Text style={st.saveButtonText}>
+                  {isLoading ? "Saving..." : "Save"}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={changePasswordVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setChangePasswordVisible(false)}
+      >
+        <View style={st.modalOverlay}>
+          <View style={st.modalCard}>
+            <Text style={st.modalTitle}>Change Password</Text>
+
+            <Text style={st.inputLabel}>Current Password</Text>
+            <TextInput
+              style={st.input}
+              value={currentPassword}
+              onChangeText={setCurrentPassword}
+              placeholder="Enter current password"
+              placeholderTextColor="rgba(255,255,255,0.35)"
+              secureTextEntry
+            />
+
+            <Text style={st.inputLabel}>New Password</Text>
+            <TextInput
+              style={st.input}
+              value={newPassword}
+              onChangeText={setNewPassword}
+              placeholder="Enter new password"
+              placeholderTextColor="rgba(255,255,255,0.35)"
+              secureTextEntry
+            />
+
+            <View style={st.modalActions}>
+              <TouchableOpacity
+                style={[st.modalButton, st.cancelButton]}
+                onPress={() => setChangePasswordVisible(false)}
+              >
+                <Text style={st.cancelButtonText}>Cancel</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[st.modalButton, st.saveButton]}
+                onPress={handleChangePassword}
+                disabled={isLoading}
+              >
+                <Text style={st.saveButtonText}>
+                  {isLoading ? "Saving..." : "Update"}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -422,6 +638,86 @@ const st = StyleSheet.create({
   signOutText: {
     color: "#FCA5A5",
     fontSize: 16,
+    fontWeight: "700",
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.6)",
+    justifyContent: "center",
+    paddingHorizontal: 20,
+  },
+  modalCard: {
+    backgroundColor: "rgba(15,22,18,0.95)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.08)",
+    borderRadius: 20,
+    padding: 20,
+  },
+  modalTitle: {
+    color: "#FFF",
+    fontSize: 22,
+    fontWeight: "800",
+    marginBottom: 16,
+  },
+  inputLabel: {
+    color: "rgba(255,255,255,0.75)",
+    fontSize: 14,
+    fontWeight: "600",
+    marginBottom: 8,
+    marginTop: 8,
+  },
+  input: {
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.12)",
+    backgroundColor: "rgba(255,255,255,0.06)",
+    color: "#FFF",
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    marginBottom: 10,
+  },
+  genderRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 10,
+    marginBottom: 18,
+  },
+  genderChip: {
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.14)",
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  genderChipText: {
+    color: "#FFF",
+    textTransform: "capitalize",
+    fontWeight: "600",
+  },
+  modalActions: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    gap: 12,
+    marginTop: 8,
+  },
+  modalButton: {
+    flex: 1,
+    borderRadius: 14,
+    paddingVertical: 14,
+    alignItems: "center",
+  },
+  cancelButton: {
+    backgroundColor: "rgba(255,255,255,0.08)",
+  },
+  saveButton: {
+    backgroundColor: "#4F46E5",
+  },
+  cancelButtonText: {
+    color: "#FFF",
+    fontWeight: "700",
+  },
+  saveButtonText: {
+    color: "#FFF",
     fontWeight: "700",
   },
 });
