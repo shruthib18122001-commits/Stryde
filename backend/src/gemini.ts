@@ -44,6 +44,16 @@ function buildTaskId(index: number): string {
   return `ai_task_${Date.now()}_${index}`;
 }
 
+function categorizeTask(text: string, habits: string[], existingTasks: any[]): 'habit' | 'task' {
+  const t = text.toLowerCase();
+  // Check if it matches a baseline habit
+  const isHabit = habits.some(h => t.includes(h.toLowerCase()) || h.toLowerCase().includes(t));
+  if (isHabit) return 'habit';
+  
+  // Default to task for everything else (this is what the user wants)
+  return 'task';
+}
+
 function isConfigured(): boolean {
   return !!(OPENROUTER_API_KEY && OPENROUTER_API_KEY.startsWith('sk-or-'));
 }
@@ -108,43 +118,40 @@ USER PROFILE:
 - Peak Productive Times: ${productiveTimes.length > 0 ? productiveTimes.join(', ') : 'Morning'}
 - Today's Mood: ${moodDesc}
 
-CURRENT MANUAL TASKS (DO NOT DELETE THESE):
+CURRENT MANUAL TASKS (MANDATORY):
 ${existingTasksText}
+IMPORTANT: You MUST include ALL current manual tasks in your returned "tasks" list unless there is a critical conflict. Ensure the "tasks" list is the COMPLETE daily schedule (existing + new suggestions).
 
 CORE RESPONSIBILITIES:
-1. SMART SCHEDULING:
-   - Always prioritize non-negotiable tasks.
-   - Fit them into the schedule at the most suitable times based on user convenience.
+1. ADDITIVE SCHEDULING:
+   - Do NOT delete user's manual tasks. Treat them as fixed anchor points.
+   - Suggest NEW tasks in the open gaps.
    - Ensure NO OVERLAPS.
-   - Automatically reschedule conflicting flexible tasks to other available time slots.
-   - Maintain a balanced and realistic schedule (avoid overloading).
+   - Maintain a balanced and realistic schedule.
 
 2. HANDLING CONFLICTS:
-   - Never remove tasks silently.
+   - If a manual task MUST move, explain clearly why.
    - Adjust flexible tasks intelligently.
-   - Clearly explain changes in the "reasoning" section.
 
 3. TONE & PERSONALITY:
-   - Be supportive, empathetic, calm, and encouraging.
-   - Practical and solution-oriented.
-   - Speak like a thoughtful assistant who understands human limitations.
+   - Be supportive, empathetic, and solution-oriented.
 
 RULES:
-- timeSlot format: "9:00 AM – 10:30 AM" (MUST be a single string, NOT an object).
-- XP values: non-neg P1=240, P2=160, P3=80 | bonus P1=120, P2=80, P3=40
-- Return ONLY valid JSON — absolutely no markdown fences or text outside the JSON.
+- CATEGORY: "habit" for baseline habits, "task" for everything else (MUST be ⭐ Non-Negotiable).
+- timeSlot format: "9:00 AM – 10:30 AM".
+- Return ONLY valid JSON.
 
 REQUIRED JSON FORMAT:
 {
-  "morningMessage": "Empathetic, personalized greeting (1–2 sentences). Mention ${user.name}.",
-  "reasoning": "Explain briefly why tasks were moved or prioritized, and how it fits their mood/energy today.",
+  "morningMessage": "Greetings ${user.name}...",
+  "reasoning": "Explain the plan additive logic...",
   "tasks": [
     {
       "id": "ai_task_1",
-      "text": "Clear action-oriented task description",
+      "text": "Task description",
       "type": "non-negotiable",
       "priority": "P1",
-      "category": "habit",
+      "category": "task",
       "timeSlot": "9:00 AM – 10:30 AM",
       "xp": 240,
       "completed": false
@@ -160,17 +167,32 @@ IMPORTANT:
     console.log('[AI] generateDayPlan response (preview):', text.slice(0, 200));
 
     const parsed = extractJSON(text);
+    let aiTasks = Array.isArray(parsed.tasks) ? parsed.tasks : [];
 
-    if (Array.isArray(parsed.tasks)) {
-      parsed.tasks = parsed.tasks.map((t: any, i: number) => ({
-        ...t,
-        id: t.id || buildTaskId(i),
-        xp: t.xp || xpForTask(t.type, t.priority),
-        completed: false,
-      }));
-    }
+    // --- BULLETPROOF MERGE LOGIC ---
+    // 1. Identify what the user manually scheduled
+    const manualTasks = (existingTasks || []).filter(t => !t.id?.startsWith('ai_'));
+    
+    // 2. Ensure all manual tasks are present in the final list
+    const aiTaskTexts = new Set(aiTasks.map(t => t.text.toLowerCase().trim()));
+    
+    manualTasks.forEach(mt => {
+      if (!aiTaskTexts.has(mt.text.toLowerCase().trim())) {
+        console.log(`[AI] 🛡️ Re-injecting missing manual task: ${mt.text}`);
+        aiTasks.push(mt);
+      }
+    });
 
-    console.log(`[AI] ✅ Plan generated — ${parsed.tasks?.length ?? 0} tasks`);
+    // 3. Cleanup and categorize everything
+    parsed.tasks = aiTasks.map((t: any, i: number) => ({
+      ...t,
+      id: t.id || buildTaskId(i),
+      category: categorizeTask(t.text, habits, existingTasks),
+      xp: t.xp || xpForTask(t.type, t.priority),
+      completed: t.completed ?? false,
+    }));
+
+    console.log(`[AI] ✅ Plan finalized — ${parsed.tasks?.length ?? 0} total tasks (manual tasks protected)`);
     return parsed;
   } catch (err) {
     console.error('[AI] generateDayPlan error:', err);
@@ -270,6 +292,7 @@ JSON FORMAT:
       parsed.suggestedTasks = parsed.suggestedTasks.map((t: any, i: number) => ({
         ...t,
         id: t.id || buildTaskId(i),
+        category: categorizeTask(t.text, habits, todaysPlan),
         xp: t.xp || xpForTask(t.type, t.priority),
         completed: false,
       }));

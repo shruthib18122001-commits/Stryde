@@ -68,8 +68,18 @@ function getGreeting() {
 export function MorningBriefModal() {
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
-  const { generatePlan, morningMessage, planReasoning, todaysPlan, isGenerating, setModalShownThisSession } = usePlan();
-  const { setTasks, tasks: scheduleTasks } = useSchedule();
+  const {
+    generatePlan,
+    morningMessage,
+    planReasoning,
+    todaysPlan,
+    isGenerating,
+    setModalDismissed,
+    planExistsToday,
+    isCheckingPlan,
+    isModalDismissed,
+  } = usePlan();
+  const { setTasks, mergeTasks, tasks: scheduleTasks } = useSchedule();
   const { setIsChatOpen } = useCoach();
 
   const [visible, setVisible] = useState(false);
@@ -113,13 +123,20 @@ export function MorningBriefModal() {
   useEffect(() => {
     // A short delay so the app UI renders first
     const timer = setTimeout(() => {
-      if (user && user.habits && user.habits.length > 0) {
+      if (
+        user && 
+        user.habits && 
+        user.habits.length > 0 && 
+        !isCheckingPlan && 
+        !planExistsToday && 
+        !isModalDismissed
+      ) {
         animateIn();
         setVisible(true);
       }
     }, 800);
     return () => clearTimeout(timer);
-  }, [user]);
+  }, [user, planExistsToday, isModalDismissed, isCheckingPlan]);
 
   function animateIn() {
     Animated.parallel([
@@ -152,7 +169,7 @@ export function MorningBriefModal() {
 
   function handleAccept() {
     if (localPlan?.tasks) {
-      setTasks(localPlan.tasks);
+      mergeTasks(localPlan.tasks);
     }
     dismissModal();
   }
@@ -164,7 +181,7 @@ export function MorningBriefModal() {
   }
 
   function dismissModal(cb?: () => void) {
-    setModalShownThisSession(true);
+    setModalDismissed(true);
     animateOut(() => {
       setVisible(false);
       cb?.();

@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useState, ReactNode, useCallback } from 'react';
+import React, { createContext, useContext, useState, ReactNode, useCallback, useEffect } from 'react';
+import { useAuth } from './AuthContext';
 import { Task } from './ScheduleContext';
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL || 'http://localhost:3000';
@@ -16,10 +17,11 @@ interface PlanContextType {
   planReasoning: string;
   isGenerating: boolean;
   planExistsToday: boolean;        // true if backend already has a plan for today
-  modalShownThisSession: boolean;
-  setModalShownThisSession: (v: boolean) => void;
+  isModalDismissed: boolean;
+  setModalDismissed: (v: boolean) => void;
   checkTodaysPlan: (userId: string) => Promise<{ exists: boolean; tasks?: Task[] }>;
   generatePlan: (userId: string, moodScore: number, existingTasks?: Task[]) => Promise<PlanData>;
+  isCheckingPlan: boolean;
   setTodaysPlan: (tasks: Task[]) => void;
   setMoodScore: (score: number) => void;
 }
@@ -31,9 +33,11 @@ export const PlanProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const [moodScore, setMoodScore] = useState<number | null>(null);
   const [morningMessage, setMorningMessage] = useState('');
   const [planReasoning, setPlanReasoning] = useState('');
-  const [isGenerating, setIsGenerating] = useState(false);
   const [planExistsToday, setPlanExistsToday] = useState(false);
-  const [modalShownThisSession, setModalShownThisSession] = useState(false);
+  const [isModalDismissed, setModalDismissed] = useState(false);
+  const [isCheckingPlan, setIsCheckingPlan] = useState(true);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const { user } = useAuth();
 
   /** Check if a plan already exists in the DB for today */
   const checkTodaysPlan = useCallback(async (userId: string) => {
@@ -48,15 +52,25 @@ export const PlanProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         setMoodScore(data.mood ?? null);
         setMorningMessage(data.morningMessage ?? '');
         setPlanReasoning(data.reasoning ?? '');
+        setIsCheckingPlan(false);
         return { exists: true, tasks: data.tasks };
       }
 
+      setIsCheckingPlan(false);
       return { exists: false };
     } catch (err) {
       console.warn('[PlanContext] checkTodaysPlan error:', err);
+      setIsCheckingPlan(false);
       return { exists: false };
     }
   }, []);
+
+  /** Initial check on mount */
+  useEffect(() => {
+    if (user) {
+      checkTodaysPlan(user.id);
+    }
+  }, [user, checkTodaysPlan]);
 
   /** Call the AI to generate a day plan */
   const generatePlan = useCallback(async (userId: string, mood: number, existingTasks: Task[] = []): Promise<PlanData> => {
@@ -96,8 +110,9 @@ export const PlanProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       planReasoning,
       isGenerating,
       planExistsToday,
-      modalShownThisSession,
-      setModalShownThisSession,
+      isModalDismissed,
+      isCheckingPlan,
+      setModalDismissed,
       checkTodaysPlan,
       generatePlan,
       setTodaysPlan,

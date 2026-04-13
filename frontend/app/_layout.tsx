@@ -19,7 +19,7 @@ export const unstable_settings = {
 function RootLayoutNav() {
   const colorScheme = useColorScheme();
   const { user, isLoading } = useAuth();
-  const { checkTodaysPlan, modalShownThisSession } = usePlan();
+  const { checkTodaysPlan, isModalDismissed } = usePlan();
   const segments = useSegments();
   const router = useRouter();
 
@@ -46,7 +46,7 @@ function RootLayoutNav() {
 
   // Check if today's plan already exists — if not, the MorningBriefModal will auto-open
   useEffect(() => {
-    if (isOnboarded && user?.id && !modalShownThisSession) {
+    if (isOnboarded && user?.id && !isModalDismissed) {
       checkTodaysPlan(user.id);
     }
   }, [isOnboarded, user?.id]);
@@ -65,7 +65,7 @@ function RootLayoutNav() {
               <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
             </Stack>
             {isOnboarded && <AICoachOverlay />}
-            {isOnboarded && !modalShownThisSession && <MorningBriefModal />}
+            {isOnboarded && !isModalDismissed && <MorningBriefModal />}
           </CoachProvider>
         </ScheduleProvider>
       </NotificationProvider>
