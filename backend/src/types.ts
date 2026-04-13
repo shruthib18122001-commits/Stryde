@@ -43,3 +43,18 @@ export type OnboardingBody = {
   productive_times?: string[];
   habits?: string[];
 };
+
+export type GetSettingsQuery = {
+  userId: string;
+};
+
+export type SaveSettingsBody = {
+  userId: number;
+  twoFactor: boolean;
+  pushNotifications: boolean;
+  streakReminders: boolean;
+  xpRewardsAlerts: boolean;
+  aiCoachMessages: boolean;
+  focusGoalHours?: number;
+  sleepGoalHours?: number;
+};

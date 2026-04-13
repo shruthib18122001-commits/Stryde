@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useEffect, useState } from "react";
 
 interface User {
   id: number;
@@ -10,9 +10,20 @@ interface User {
   gender?: "male" | "female" | "prefer_not_to_say" | string;
 }
 
+interface UserSettings {
+  twoFactor: boolean;
+  pushNotifications: boolean;
+  streakReminders: boolean;
+  xpRewardsAlerts: boolean;
+  aiCoachMessages: boolean;
+  focusGoalHours: number | null;
+  sleepGoalHours: number | null;
+}
+
 interface AuthContextType {
   user: User | null;
   isLoading: boolean;
+  settings: UserSettings | null;
   login: (email: string, password?: string) => Promise<void>;
   signup: (userData: Partial<User> & { password?: string }) => Promise<void>;
   saveOnboarding: (data: {
@@ -20,6 +31,8 @@ interface AuthContextType {
     productive_times: string[];
     habits: string[];
   }) => Promise<void>;
+  loadSettings: () => Promise<void>;
+  saveSettings: (settings: UserSettings) => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -59,21 +72,109 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
   const [user, setUser] = useState<User | null>(null);
+  const [settings, setSettings] = useState<UserSettings | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+
+  const API_BASE_URL =
+    process.env.EXPO_PUBLIC_API_BASE_URL || "http://localhost:3000";
+  const API_URL = `${API_BASE_URL}/api/auth`;
 
   useEffect(() => {
     const checkSession = async () => {
       await new Promise((resolve) => setTimeout(resolve, 500));
       setUser(null);
+      setSettings(null);
       setIsLoading(false);
     };
 
     checkSession();
   }, []);
 
-  const API_BASE_URL =
-    process.env.EXPO_PUBLIC_API_BASE_URL || "http://localhost:3000";
-  const API_URL = `${API_BASE_URL}/api/auth`;
+  useEffect(() => {
+    if (!user) {
+      setSettings(null);
+      return;
+    }
+
+    loadSettings().catch((err) => {
+      console.error("Failed to auto-load settings:", err);
+    });
+  }, [user]);
+
+  const loadSettings = async () => {
+    if (!user) return;
+
+    const response = await fetch(
+      `${API_BASE_URL}/api/settings?userId=${user.id}`,
+      {
+        method: "GET",
+        headers: { "Content-Type": "application/json" },
+      },
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || "Failed to load settings");
+    }
+
+    setSettings({
+      twoFactor: Boolean(data.settings?.twoFactor ?? false),
+      pushNotifications: Boolean(data.settings?.pushNotifications ?? true),
+      streakReminders: Boolean(data.settings?.streakReminders ?? true),
+      xpRewardsAlerts: Boolean(data.settings?.xpRewardsAlerts ?? true),
+      aiCoachMessages: Boolean(data.settings?.aiCoachMessages ?? true),
+      focusGoalHours:
+        data.settings?.focusGoalHours !== undefined
+          ? data.settings.focusGoalHours
+          : null,
+      sleepGoalHours:
+        data.settings?.sleepGoalHours !== undefined
+          ? data.settings.sleepGoalHours
+          : null,
+    });
+  };
+
+  const saveSettings = async (newSettings: UserSettings) => {
+    if (!user) return;
+
+    setIsLoading(true);
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/settings`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          userId: user.id,
+          ...newSettings,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Failed to save settings");
+      }
+
+      setSettings({
+        twoFactor: Boolean(data.settings?.twoFactor ?? false),
+        pushNotifications: Boolean(data.settings?.pushNotifications ?? true),
+        streakReminders: Boolean(data.settings?.streakReminders ?? true),
+        xpRewardsAlerts: Boolean(data.settings?.xpRewardsAlerts ?? true),
+        aiCoachMessages: Boolean(data.settings?.aiCoachMessages ?? true),
+        focusGoalHours:
+          data.settings?.focusGoalHours !== undefined
+            ? data.settings.focusGoalHours
+            : null,
+        sleepGoalHours:
+          data.settings?.sleepGoalHours !== undefined
+            ? data.settings.sleepGoalHours
+            : null,
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   const login = async (email: string, password?: string) => {
     setIsLoading(true);
@@ -91,17 +192,47 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         throw new Error(data.error || "Login failed");
       }
 
-      setTimeout(() => {
-        setUser({
-          id: Number(data.user.id),
-          name: data.user.name,
-          email: data.user.email,
-          goal: data.user.goal,
-          gender: data.user.gender,
-          productive_times: normalizeStringArray(data.user.productive_times),
-          habits: normalizeStringArray(data.user.habits),
+      const nextUser: User = {
+        id: Number(data.user.id),
+        name: data.user.name,
+        email: data.user.email,
+        goal: data.user.goal,
+        gender: data.user.gender,
+        productive_times: normalizeStringArray(data.user.productive_times),
+        habits: normalizeStringArray(data.user.habits),
+      };
+
+      setUser(nextUser);
+
+      if (data.user.settings) {
+        setSettings({
+          twoFactor: Boolean(
+            data.user.settings?.notificationRules?.twoFactor ?? false,
+          ),
+          pushNotifications: Boolean(
+            data.user.settings?.notificationRules?.pushNotifications ?? true,
+          ),
+          streakReminders: Boolean(
+            data.user.settings?.notificationRules?.streakReminders ?? true,
+          ),
+          xpRewardsAlerts: Boolean(
+            data.user.settings?.notificationRules?.xpRewardsAlerts ?? true,
+          ),
+          aiCoachMessages: Boolean(
+            data.user.settings?.notificationRules?.aiCoachMessages ?? true,
+          ),
+          focusGoalHours:
+            data.user.settings?.focusGoalHours !== undefined
+              ? data.user.settings.focusGoalHours
+              : null,
+          sleepGoalHours:
+            data.user.settings?.sleepGoalHours !== undefined
+              ? data.user.settings.sleepGoalHours
+              : null,
         });
-      }, 1500);
+      } else {
+        setSettings(null);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -129,17 +260,47 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         throw new Error(data.error || "Signup failed");
       }
 
-      setTimeout(() => {
-        setUser({
-          id: Number(data.user.id),
-          name: data.user.name,
-          email: data.user.email,
-          goal: data.user.goal,
-          gender: data.user.gender,
-          productive_times: normalizeStringArray(data.user.productive_times),
-          habits: normalizeStringArray(data.user.habits),
+      const nextUser: User = {
+        id: Number(data.user.id),
+        name: data.user.name,
+        email: data.user.email,
+        goal: data.user.goal,
+        gender: data.user.gender,
+        productive_times: normalizeStringArray(data.user.productive_times),
+        habits: normalizeStringArray(data.user.habits),
+      };
+
+      setUser(nextUser);
+
+      if (data.user.settings) {
+        setSettings({
+          twoFactor: Boolean(
+            data.user.settings?.notificationRules?.twoFactor ?? false,
+          ),
+          pushNotifications: Boolean(
+            data.user.settings?.notificationRules?.pushNotifications ?? true,
+          ),
+          streakReminders: Boolean(
+            data.user.settings?.notificationRules?.streakReminders ?? true,
+          ),
+          xpRewardsAlerts: Boolean(
+            data.user.settings?.notificationRules?.xpRewardsAlerts ?? true,
+          ),
+          aiCoachMessages: Boolean(
+            data.user.settings?.notificationRules?.aiCoachMessages ?? true,
+          ),
+          focusGoalHours:
+            data.user.settings?.focusGoalHours !== undefined
+              ? data.user.settings.focusGoalHours
+              : null,
+          sleepGoalHours:
+            data.user.settings?.sleepGoalHours !== undefined
+              ? data.user.settings.sleepGoalHours
+              : null,
         });
-      }, 1500);
+      } else {
+        setSettings(null);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -186,12 +347,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     setIsLoading(true);
     await new Promise((resolve) => setTimeout(resolve, 300));
     setUser(null);
+    setSettings(null);
     setIsLoading(false);
   };
 
   return (
     <AuthContext.Provider
-      value={{ user, isLoading, login, signup, saveOnboarding, logout }}
+      value={{
+        user,
+        isLoading,
+        settings,
+        login,
+        signup,
+        saveOnboarding,
+        loadSettings,
+        saveSettings,
+        logout,
+      }}
     >
       {children}
     </AuthContext.Provider>

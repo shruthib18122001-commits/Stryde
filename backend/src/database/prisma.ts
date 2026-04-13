@@ -136,29 +136,50 @@ export async function getUserByEmail(email: string) {
     where: {
       email,
     },
+    include: {
+      core_user_settings: true,
+    },
   });
 }
 
-export async function createSignupUser(
+export const createSignupUser = async (
   name: string,
   email: string,
   password: string,
   age?: number,
   gender?: string,
   timezone?: string,
-) {
+) => {
   return prisma.users.create({
     data: {
       name,
       email,
-      passwordHash: password, // important
-      age: age || -1,
+      passwordHash: password,
+      age: age || 0,
       gender: gender || null,
       timezone: timezone || "UTC",
       xp: 0,
+      core_user_settings: {
+        create: {
+          preferredStartTime: new Date("1970-01-01T09:00:00.000Z"),
+          preferredEndTime: new Date("1970-01-01T18:00:00.000Z"),
+          notificationRules: {
+            twoFactor: false,
+            pushNotifications: true,
+            streakReminders: true,
+            xpRewardsAlerts: true,
+            aiCoachMessages: true,
+          },
+          focusGoalHours: 4,
+          sleepGoalHours: 8,
+        },
+      },
+    },
+    include: {
+      core_user_settings: true,
     },
   });
-}
+};
 
 export async function checktaskPrevioiusCompleted(taskId: number) {
   let task = await prisma.task_status_history.findFirst({
@@ -236,12 +257,62 @@ export async function updateUserOnboarding(
 ) {
   return prisma.users.update({
     where: {
-      id,
+      id: BigInt(id),
     },
     data: {
       goal: goal || null,
       productive_times: productive_times ?? [],
       habits: habits ?? [],
+    },
+  });
+}
+
+export async function getUserSettings(userId: number | bigint) {
+  return prisma.core_user_settings.findUnique({
+    where: {
+      userId: BigInt(userId),
+    },
+  });
+}
+
+export async function upsertUserSettings(
+  userId: number | bigint,
+  settings: {
+    twoFactor: boolean;
+    pushNotifications: boolean;
+    streakReminders: boolean;
+    xpRewardsAlerts: boolean;
+    aiCoachMessages: boolean;
+    focusGoalHours?: number | null;
+    sleepGoalHours?: number | null;
+  },
+) {
+  return prisma.core_user_settings.upsert({
+    where: {
+      userId: BigInt(userId),
+    },
+    update: {
+      notificationRules: {
+        twoFactor: settings.twoFactor,
+        pushNotifications: settings.pushNotifications,
+        streakReminders: settings.streakReminders,
+        xpRewardsAlerts: settings.xpRewardsAlerts,
+        aiCoachMessages: settings.aiCoachMessages,
+      },
+      focusGoalHours: settings.focusGoalHours ?? null,
+      sleepGoalHours: settings.sleepGoalHours ?? null,
+    },
+    create: {
+      userId: BigInt(userId),
+      notificationRules: {
+        twoFactor: settings.twoFactor,
+        pushNotifications: settings.pushNotifications,
+        streakReminders: settings.streakReminders,
+        xpRewardsAlerts: settings.xpRewardsAlerts,
+        aiCoachMessages: settings.aiCoachMessages,
+      },
+      focusGoalHours: settings.focusGoalHours ?? null,
+      sleepGoalHours: settings.sleepGoalHours ?? null,
     },
   });
 }

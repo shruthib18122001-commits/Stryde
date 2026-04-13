@@ -1,6 +1,6 @@
 import express from "express";
 import type { Request, Response } from "express";
-
+import { GetSettingsQuery, SaveSettingsBody } from "./types";
 import {
   LoginBody,
   OnboardingBody,
@@ -20,11 +20,13 @@ import {
   getLevelData,
   getTask,
   getUserByEmail,
+  getUserSettings,
   getUsersTask,
   levelsData,
   testDB,
   updateTaskStatusWithReward,
   updateUserOnboarding,
+  upsertUserSettings,
 } from "./database/prisma";
 import { TaskStatus } from "@prisma/client";
 import cors from "cors";
@@ -90,6 +92,16 @@ app.post(
           habits: newUser.habits,
           timezone: newUser.timezone,
           xp: newUser.xp,
+          settings: newUser.core_user_settings
+            ? {
+                preferredStartTime:
+                  newUser.core_user_settings.preferredStartTime,
+                preferredEndTime: newUser.core_user_settings.preferredEndTime,
+                notificationRules: newUser.core_user_settings.notificationRules,
+                focusGoalHours: newUser.core_user_settings.focusGoalHours,
+                sleepGoalHours: newUser.core_user_settings.sleepGoalHours,
+              }
+            : null,
         },
         token: "dummy_jwt_token_67890",
       });
@@ -220,7 +232,7 @@ app.post(
 );
 
 app.post(
-  "/createTask",
+  "/api/task/createTask",
   async (req: Request<{}, {}, TaskBody>, res: Response) => {
     try {
       const { userId, title, taskStatus, description, priority } = req.body;
@@ -300,7 +312,7 @@ app.post(
 );
 
 app.post(
-  "/updateTaskStatus",
+  "/api/task/updateTaskStatus",
   async (req: Request<{}, {}, UpdateTaskStatusBody>, res: Response) => {
     try {
       const { userId, taskId, status, useBonus } = req.body;
@@ -518,10 +530,122 @@ app.post("/api/scheduler/optimize", async (req: Request, res: Response) => {
   }
 });
 
+app.post(
+  "/api/settings",
+  async (req: Request<{}, {}, SaveSettingsBody>, res: Response) => {
+    try {
+      const {
+        userId,
+        twoFactor,
+        pushNotifications,
+        streakReminders,
+        xpRewardsAlerts,
+        aiCoachMessages,
+        focusGoalHours,
+        sleepGoalHours,
+      } = req.body;
+
+      if (!userId) {
+        return res.status(400).json({
+          error: "userId is required",
+        });
+      }
+
+      const user = await checkUserExistWithId(userId);
+
+      if (!user) {
+        return res.status(404).json({
+          error: "User not found",
+        });
+      }
+
+      const saved = await upsertUserSettings(userId, {
+        twoFactor,
+        pushNotifications,
+        streakReminders,
+        xpRewardsAlerts,
+        aiCoachMessages,
+        focusGoalHours,
+        sleepGoalHours,
+      });
+
+      return res.status(200).json({
+        message: "Settings saved successfully",
+        settings: {
+          ...(saved.notificationRules as Record<string, any>),
+          focusGoalHours: saved.focusGoalHours,
+          sleepGoalHours: saved.sleepGoalHours,
+        },
+      });
+    } catch (err) {
+      console.error("Error saving settings:", err);
+      return res.status(500).json({
+        error: "Failed to save settings",
+      });
+    }
+  },
+);
+
+app.get(
+  "/api/settings",
+  async (req: Request<{}, {}, {}, GetSettingsQuery>, res: Response) => {
+    try {
+      const { userId } = req.query;
+
+      if (!userId) {
+        return res.status(400).json({
+          error: "userId is required",
+        });
+      }
+
+      const numericUserId = Number(userId);
+
+      if (isNaN(numericUserId)) {
+        return res.status(400).json({
+          error: "userId must be a number",
+        });
+      }
+
+      const user = await checkUserExistWithId(numericUserId);
+
+      if (!user) {
+        return res.status(404).json({
+          error: "User not found",
+        });
+      }
+
+      const settingsRow = await getUserSettings(numericUserId);
+      const rules =
+        settingsRow?.notificationRules &&
+        typeof settingsRow.notificationRules === "object"
+          ? (settingsRow.notificationRules as Record<string, any>)
+          : {};
+
+      return res.status(200).json({
+        message: "Settings fetched successfully",
+        settings: {
+          twoFactor: Boolean(rules.twoFactor ?? false),
+          pushNotifications: Boolean(rules.pushNotifications ?? true),
+          streakReminders: Boolean(rules.streakReminders ?? true),
+          xpRewardsAlerts: Boolean(rules.xpRewardsAlerts ?? true),
+          aiCoachMessages: Boolean(rules.aiCoachMessages ?? true),
+          focusGoalHours: settingsRow?.focusGoalHours ?? null,
+          sleepGoalHours: settingsRow?.sleepGoalHours ?? null,
+        },
+      });
+    } catch (err) {
+      console.error("Error fetching settings:", err);
+      return res.status(500).json({
+        error: "Failed to fetch settings",
+      });
+    }
+  },
+);
+
 // * GET requests
 
 app.get(
-  "/getUsersTasks",
+  "/api/task/getUsersTasks",
   async (req: Request<{}, {}, {}, { userId: string }>, res: Response) => {
     try {
       const { userId } = req.query;
@@ -566,7 +690,7 @@ app.get(
 );
 
 app.get(
-  "/getUserData",
+  "/api/getUserData",
   async (req: Request<{}, {}, {}, { userId: string }>, res: Response) => {
     try {
       const { userId } = req.query;
