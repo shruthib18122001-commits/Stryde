@@ -112,18 +112,15 @@ app.post(
           habits: newUser.habits,
           timezone: newUser.timezone,
           xp: newUser.xp,
+          streak: newUser.streak,
           settings: newUser.core_user_settings
             ? {
                 preferredStartTime:
                   newUser.core_user_settings.preferredStartTime,
-                preferredEndTime:
-                  newUser.core_user_settings.preferredEndTime,
-                notificationRules:
-                  newUser.core_user_settings.notificationRules,
-                focusGoalHours:
-                  newUser.core_user_settings.focusGoalHours,
-                sleepGoalHours:
-                  newUser.core_user_settings.sleepGoalHours,
+                preferredEndTime: newUser.core_user_settings.preferredEndTime,
+                notificationRules: newUser.core_user_settings.notificationRules,
+                focusGoalHours: newUser.core_user_settings.focusGoalHours,
+                sleepGoalHours: newUser.core_user_settings.sleepGoalHours,
               }
             : null,
         },
@@ -179,6 +176,7 @@ app.post(
           habits: user.habits,
           timezone: user.timezone,
           xp: user.xp,
+          streak: user.streak,
           levelNo: level ? level.levelNo : 1,
           settings: user.core_user_settings
             ? {
@@ -243,6 +241,7 @@ app.post(
           habits: updatedUser.habits,
           timezone: updatedUser.timezone,
           xp: updatedUser.xp,
+          streak: updatedUser.streak,
         },
       });
     } catch (err) {
@@ -449,6 +448,7 @@ app.post(
           userId: Number(result.updatedUser.id),
           xp: result.updatedUser.xp,
           levelNo: newLevel?.levelNo ?? null,
+          streak: result.updatedUser.streak,
         },
       });
     } catch (error) {
@@ -780,6 +780,7 @@ app.post(
           habits: updatedUser.habits,
           timezone: updatedUser.timezone,
           xp: updatedUser.xp,
+          streak: updatedUser.streak,
         },
       });
     } catch (err) {
@@ -925,6 +926,7 @@ app.get(
           name: user.name,
           xp: user.xp,
           levelNo: level ? level.levelNo : -1,
+          streak: user.streak,
         },
       });
     } catch (err) {

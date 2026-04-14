@@ -10,13 +10,14 @@ CREATE TABLE "users" (
     "email" TEXT NOT NULL UNIQUE,
     "passwordHash" TEXT NOT NULL,
     "name" TEXT NOT NULL,
-    "age" INTEGER NOT NULL DEFAULT '0',
+    "age" INTEGER NOT NULL DEFAULT 0,
     "gender" TEXT,
     "goal" TEXT,
     "productive_times" JSONB,
     "habits" JSONB,
     "timezone" TEXT NOT NULL DEFAULT 'UTC',
     "xp" INTEGER NOT NULL DEFAULT 0,
+    "streak" INTEGER NOT NULL DEFAULT 0,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
@@ -57,6 +58,21 @@ CREATE TABLE "daily_logs" (
     "mood" "Mood",
     "sleepHours" DOUBLE PRECISION,
     "performanceScore" DOUBLE PRECISION,
+    UNIQUE ("userId", "date")
+);
+
+-- Daily Plans
+CREATE TABLE "daily_plans" (
+    "id" BIGSERIAL PRIMARY KEY,
+    "userId" BIGINT NOT NULL,
+    "date" DATE NOT NULL,
+    "mood" INTEGER,
+    "morningMessage" TEXT,
+    "reasoning" TEXT,
+    "tasks" JSONB,
+    "chatHistory" JSONB,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE ("userId", "date")
 );
 
@@ -121,6 +137,7 @@ CREATE TABLE "weekly_trends" (
 -- Indexes
 CREATE INDEX ON "tasks"("userId");
 CREATE INDEX ON "daily_logs"("userId");
+CREATE INDEX ON "daily_plans"("userId");
 CREATE INDEX ON "task_status_history"("taskId");
 CREATE INDEX ON "ai_recommendations"("userId");
 CREATE INDEX ON "notifications"("userId");
@@ -132,6 +149,9 @@ ALTER TABLE "tasks"
 ADD FOREIGN KEY ("userId") REFERENCES "users"("id") ON DELETE CASCADE;
 
 ALTER TABLE "daily_logs"
+ADD FOREIGN KEY ("userId") REFERENCES "users"("id") ON DELETE CASCADE;
+
+ALTER TABLE "daily_plans"
 ADD FOREIGN KEY ("userId") REFERENCES "users"("id") ON DELETE CASCADE;
 
 ALTER TABLE "task_status_history"
