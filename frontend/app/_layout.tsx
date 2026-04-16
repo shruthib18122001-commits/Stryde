@@ -7,9 +7,11 @@ import { useEffect } from 'react';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { AICoachOverlay } from '@/components/AICoachOverlay';
+import { MorningBriefModal } from '@/components/MorningBriefModal';
 import { ScheduleProvider } from '@/context/ScheduleContext';
 import { CoachProvider } from '@/context/CoachContext';
 import { NotificationProvider } from '@/context/NotificationContext';
+import { PlanProvider, usePlan } from '@/context/PlanContext';
 export const unstable_settings = {
   anchor: '(tabs)',
 };
@@ -17,8 +19,11 @@ export const unstable_settings = {
 function RootLayoutNav() {
   const colorScheme = useColorScheme();
   const { user, isLoading } = useAuth();
+  const { checkTodaysPlan, isModalDismissed } = usePlan();
   const segments = useSegments();
   const router = useRouter();
+
+  const isOnboarded = !!(user && user.habits && user.habits.length > 0);
 
   useEffect(() => {
     if (isLoading) return;
@@ -27,22 +32,24 @@ function RootLayoutNav() {
     const inOnboarding = segments[0] === 'onboarding';
     
     if (!user && !inAuthGroup && segments[0] !== undefined) {
-      // Redirect to welcome screen if not authenticated
       router.replace('/');
     } else if (user) {
-      // Onboarding is only needed ONCE after signup (when habits haven't been chosen yet).
-      // Returning login users who already have habits go straight to the dashboard.
       const needsOnboarding = !user.habits || user.habits.length === 0;
       
       if (needsOnboarding && !inOnboarding) {
-        // User is authenticated but hasn't onboarded, send them to onboarding flow
         router.replace('/onboarding/goal' as any);
       } else if (!needsOnboarding && (inAuthGroup || inOnboarding || segments[0] === undefined)) {
-        // Fully authenticated and onboarded, send to tabs
         router.replace('/(tabs)');
       }
     }
   }, [user, isLoading, segments]);
+
+  // Check if today's plan already exists — if not, the MorningBriefModal will auto-open
+  useEffect(() => {
+    if (isOnboarded && user?.id && !isModalDismissed) {
+      checkTodaysPlan(user.id);
+    }
+  }, [isOnboarded, user?.id]);
 
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
@@ -57,7 +64,8 @@ function RootLayoutNav() {
               <Stack.Screen name="(tabs)" />
               <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
             </Stack>
-            {user && user.habits && user.habits.length > 0 && <AICoachOverlay />}
+            {isOnboarded && <AICoachOverlay />}
+            {isOnboarded && !isModalDismissed && <MorningBriefModal />}
           </CoachProvider>
         </ScheduleProvider>
       </NotificationProvider>
@@ -69,7 +77,9 @@ function RootLayoutNav() {
 export default function RootLayout() {
   return (
     <AuthProvider>
-      <RootLayoutNav />
+      <PlanProvider>
+        <RootLayoutNav />
+      </PlanProvider>
     </AuthProvider>
   );
 }
