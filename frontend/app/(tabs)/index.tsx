@@ -11,16 +11,11 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/context/AuthContext';
-import { useSchedule } from '@/context/ScheduleContext';
-import { useAppTheme } from '@/hooks/use-app-theme';
-import { LinearGradient } from 'expo-linear-gradient';
-import { ProfileTabButton } from '@/components/ui/ProfileTabButton';
-import { BASELINE_HABIT_XP, getCurrentLevel, computeStreak } from '@/utils/progress';
 import { useSchedule, Task } from '@/context/ScheduleContext';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ProfileTabButton } from '@/components/ui/ProfileTabButton';
-import { getCurrentLevel, computeStreak } from '@/utils/progress';
+import { BASELINE_HABIT_XP, getCurrentLevel, computeStreak } from '@/utils/progress';
 import { formatTimeSlot } from '@/utils/time';
 
 function getGreeting() {
@@ -36,31 +31,30 @@ function getFormattedDate() {
   });
 }
 
-// Helper to parse "9:00 AM – 10:30 AM" or "9:00 AM" into sortable minutes
 function parseTimeToMinutes(timeSlotInput?: any): number {
   const timeStr = formatTimeSlot(timeSlotInput);
-  if (timeStr === 'Anytime' || timeStr === 'Scheduled') return 9999; 
-  
+  if (timeStr === 'Anytime' || timeStr === 'Scheduled') return 9999;
+
   const match = timeStr.match(/(\d+):(\d+)\s*(AM|PM)/i);
   if (!match) return 9999;
-  
+
   let hours = parseInt(match[1]);
   const minutes = parseInt(match[2]);
   const ampm = match[3].toUpperCase();
-  
+
   if (ampm === 'PM' && hours < 12) hours += 12;
   if (ampm === 'AM' && hours === 12) hours = 0;
-  
+
   return hours * 60 + minutes;
 }
 
 const HABIT_META: Record<string, { icon: keyof typeof Ionicons.glyphMap; label: string; duration: string; maxDots: number }> = {
-  reading:    { icon: 'book-outline',          label: 'Read for 20 mins',       duration: '20 mins', maxDots: 3 },
-  exercise:   { icon: 'barbell-outline',        label: 'Complete a workout',     duration: '45 mins', maxDots: 2 },
-  meditation: { icon: 'leaf-outline',           label: 'Morning meditation',     duration: '5 mins',  maxDots: 1 },
-  coding:     { icon: 'hardware-chip-outline',  label: 'Code something new',     duration: '60 mins', maxDots: 4 },
-  creative:   { icon: 'color-palette-outline',  label: 'Creative practice',      duration: '30 mins', maxDots: 3 },
-  social:     { icon: 'people-outline',         label: 'Connect with someone',   duration: '20 mins', maxDots: 1 },
+  reading:    { icon: 'book-outline',          label: 'Read for 20 mins',     duration: '20 mins', maxDots: 3 },
+  exercise:   { icon: 'barbell-outline',        label: 'Complete a workout',   duration: '45 mins', maxDots: 2 },
+  meditation: { icon: 'leaf-outline',           label: 'Morning meditation',   duration: '5 mins',  maxDots: 1 },
+  coding:     { icon: 'hardware-chip-outline',  label: 'Code something new',   duration: '60 mins', maxDots: 4 },
+  creative:   { icon: 'color-palette-outline',  label: 'Creative practice',    duration: '30 mins', maxDots: 3 },
+  social:     { icon: 'people-outline',         label: 'Connect with someone', duration: '20 mins', maxDots: 1 },
 };
 
 export default function HomeScreen() {
@@ -69,25 +63,20 @@ export default function HomeScreen() {
   const {
     tasks: scheduleTasks,
     habitCompletion,
-    toggleHabit,
     toggleTask: toggleScheduleTask,
   } = useSchedule();
 
   const firstName = user?.name?.split(' ')[0] ?? 'there';
   const habits = user?.habits ?? [];
-  const completedCount = habits.filter((id) => habitCompletion[id]).length;
-  const completedScheduleCount = scheduleTasks.filter(t => t.completed).length;
-  
-  // Categorize and Sort Tasks
-  const sortedTasks = [...scheduleTasks].sort((a, b) => 
+
+  const sortedTasks = [...scheduleTasks].sort((a, b) =>
     parseTimeToMinutes(a.timeSlot) - parseTimeToMinutes(b.timeSlot)
   );
 
   const baselinesFromPlan = sortedTasks.filter(t => t.category === 'habit');
-  
-  // Fallback: If no AI-scheduled habits exist, show static habits from user profile
-  const baselines = baselinesFromPlan.length > 0 
-    ? baselinesFromPlan 
+
+  const baselines: Task[] = baselinesFromPlan.length > 0
+    ? baselinesFromPlan
     : (user?.habits || []).map((hId: string) => {
         const meta = HABIT_META[hId];
         return {
@@ -96,15 +85,15 @@ export default function HomeScreen() {
           category: 'habit',
           type: 'non-negotiable',
           timeSlot: 'Anytime',
-          completed: !!completed[hId],
-          xp: 150
+          completed: !!habitCompletion[hId],
+          xp: BASELINE_HABIT_XP,
         } as Task;
       });
 
-  const nonNegotiables = sortedTasks.filter(t => 
+  const nonNegotiables = sortedTasks.filter(t =>
     (t.category === 'task' || t.category === undefined) && t.type === 'non-negotiable'
   );
-  const bonusQuests = sortedTasks.filter(t => 
+  const bonusQuests = sortedTasks.filter(t =>
     (t.category === 'task' || t.category === undefined) && t.type === 'bonus'
   );
 
@@ -113,8 +102,6 @@ export default function HomeScreen() {
   const totalCompleted = displayTasks.filter(t => t.completed).length;
   const allComplete = totalItems > 0 && totalCompleted === totalItems;
 
-  const totalPossibleXp = (habits.length * BASELINE_HABIT_XP) + scheduleTasks.reduce((acc, t) => acc + t.xp, 0);
-  const currentXp = (completedCount * BASELINE_HABIT_XP) + scheduleTasks.filter(t => t.completed).reduce((acc, t) => acc + t.xp, 0);
   const totalPossibleXp = displayTasks.reduce((acc, t) => acc + (t.xp || 0), 0);
   const currentXp = displayTasks.filter(t => t.completed).reduce((acc, t) => acc + (t.xp || 0), 0);
 
@@ -125,26 +112,9 @@ export default function HomeScreen() {
   const currentLevel = getCurrentLevel(user?.xp ?? 0);
   const streak = user?.streak ?? computeStreak(user?.xp ?? currentXp);
 
-  const avatarSource = user?.gender === 'male' 
-    ? require('@/assets/images/avatar-male.png') 
+  const avatarSource = user?.gender === 'male'
+    ? require('@/assets/images/avatar-male.png')
     : require('@/assets/images/avatar-female.png');
-
-  // Dots rendering for Quest cards
-  const renderDots = (maxDots: number) => {
-    return (
-      <View style={{ flexDirection: 'row', gap: 4, marginLeft: 16 }}>
-        {Array.from({ length: 4 }).map((_, i) => (
-          <View 
-            key={i} 
-            style={[
-              st.dot, 
-              { backgroundColor: i < maxDots ? '#FDE047' : 'rgba(255,255,255,0.2)' }
-            ]} 
-          />
-        ))}
-      </View>
-    );
-  };
 
   return (
     <View style={{ flex: 1, backgroundColor: '#0A0F0D' }}>
@@ -153,7 +123,6 @@ export default function HomeScreen() {
         colors={['rgba(20,30,22,0.2)', 'rgba(15,25,18,0.65)', 'rgba(10,20,15,0.92)']}
         style={StyleSheet.absoluteFillObject}
       />
-      {/* Sparkles & Glow */}
       <View style={[StyleSheet.absoluteFillObject, { overflow: 'hidden' }]} pointerEvents="none">
         <View style={{ position: 'absolute', top: 120, left: '50%', marginLeft: -100, width: 200, height: 200, borderRadius: 100, backgroundColor: '#FDE047', opacity: 0.15 }} />
         <Text style={{ position: 'absolute', top: 220, left: '15%', fontSize: 18, opacity: 0.6, color: '#FDE047' }}>✨</Text>
@@ -163,33 +132,27 @@ export default function HomeScreen() {
         <View style={{ position: 'absolute', top: 180, right: '12%', width: 2, height: 2, borderRadius: 1, backgroundColor: '#FFF', opacity: 0.8 }} />
         <View style={{ position: 'absolute', top: 310, left: '25%', width: 3, height: 3, borderRadius: 1.5, backgroundColor: '#FEF08A', opacity: 0.9 }} />
       </View>
+
       <SafeAreaView edges={['top']} style={{ flex: 1 }}>
         <ScrollView showsVerticalScrollIndicator={false} bounces={true}>
 
-          {/* ── Greeting Top Left + Profile ── */}
+          {/* Greeting + Profile */}
           <View style={st.topLine}>
             <View style={{ flex: 1 }}>
-              <Text style={st.greeting}>
-                {getGreeting()}, {firstName}
-              </Text>
+              <Text style={st.greeting}>{getGreeting()}, {firstName}</Text>
               <Text style={st.date}>{getFormattedDate()}</Text>
             </View>
             <ProfileTabButton />
           </View>
 
-          {/* ── Centered Hero Avatar ── */}
+          {/* Hero Avatar */}
           <View style={st.heroCenterBlock}>
             <View style={st.avatarWrapper}>
-              {/* Golden Ring */}
               <View style={st.avatarRing}>
                 <Image source={avatarSource} style={st.avatarImg} />
               </View>
-              {/* Level Badge Overlapping */}
               <View style={st.heroBadgeFloat}>
-                <LinearGradient
-                  colors={['#D97706', '#B45309']}
-                  style={st.heroBadgeGradient}
-                >
+                <LinearGradient colors={['#D97706', '#B45309']} style={st.heroBadgeGradient}>
                   <Text style={st.heroBadgeText}>{`LV ${currentLevel.id}`}</Text>
                 </LinearGradient>
               </View>
@@ -197,42 +160,32 @@ export default function HomeScreen() {
             <Text style={st.heroName}>{firstName}</Text>
           </View>
 
-          {/* ── Daily Energy HUD Glass Card ── */}
+          {/* Daily Energy HUD */}
           <View style={st.hudWrapper}>
             <View style={st.glassCard}>
               <View style={st.energyRowTop}>
-                {/* 2x2 Layout: Icon on left, Title/Stats and Badge/Streak on right */}
                 <View style={st.energyLightningBox}>
                   <Text style={st.energyIcon}>⚡️</Text>
                 </View>
-
                 <View style={{ flex: 1, marginLeft: 16 }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                     <Text style={st.energyTitle}>Daily Energy</Text>
-                    <LinearGradient
-                      colors={['#22C55E', '#16A34A']}
-                      style={st.microBadge}
-                    >
+                    <LinearGradient colors={['#22C55E', '#16A34A']} style={st.microBadge}>
                       <Text style={st.microBadgeText}>{`LV ${currentLevel.id}`}</Text>
                     </LinearGradient>
                   </View>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
-                    <Text style={st.energyStats}>
-                      {currentXp} / {totalPossibleXp} XP
-                    </Text>
+                    <Text style={st.energyStats}>{currentXp} / {totalPossibleXp} XP</Text>
                     <Text style={st.streakText}>🔥 {streak}-Day Streak</Text>
                   </View>
                 </View>
               </View>
 
-              {/* Glowing Progress Track */}
               <View style={st.barTrackBg}>
                 <LinearGradient
                   colors={['#FDE047', '#EAB308']}
                   start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
-                  style={[st.barTrackFill, { 
-                    width: `${totalItems ? (totalCompleted / totalItems) * 100 : 0}%` 
-                  }]}
+                  style={[st.barTrackFill, { width: `${totalItems ? (totalCompleted / totalItems) * 100 : 0}%` }]}
                 />
               </View>
 
@@ -243,10 +196,10 @@ export default function HomeScreen() {
             </View>
           </View>
 
-          {/* ── Active Quests ── */}
+          {/* Active Quests */}
           <View style={st.questsWrapper}>
-            
-            {/* 1. Baselines (Habits) */}
+
+            {/* 1. Baseline Habits */}
             {baselines.length > 0 && (
               <View style={{ marginBottom: 24 }}>
                 <Text style={st.sectionTitle}>Baseline Habits</Text>
@@ -283,23 +236,6 @@ export default function HomeScreen() {
               </View>
             )}
 
-            {/* ── Baseline Habits ── */}
-            <Text style={st.sectionTitle}>Baseline Habits</Text>
-            {habits.length === 0 ? (
-              <View style={[st.glassCard, { alignItems: 'center', padding: 32, marginBottom: 20 }]}>
-                <Ionicons name="compass-outline" size={48} color="rgba(255,255,255,0.3)" />
-                <Text style={[st.sectionTitle, { marginTop: 16, fontSize: 18 }]}>No Habits</Text>
-                <Text style={{ color: 'rgba(255,255,255,0.6)', textAlign: 'center', marginTop: 8 }}>
-                  You have not equipped any baseline habits yet.
-                </Text>
-              </View>
-            ) : (
-              habits.map((habitId) => {
-                const meta = HABIT_META[habitId];
-                if (!meta) return null;
-                const done = !!habitCompletion[habitId];
-
-                return (
             {/* 2. Non-Negotiable Tasks */}
             {nonNegotiables.length > 0 && (
               <View style={{ marginBottom: 24 }}>
@@ -308,8 +244,6 @@ export default function HomeScreen() {
                   <TouchableOpacity
                     key={task.id}
                     activeOpacity={0.8}
-                    onPress={() => toggleHabit(habitId)}
-                    style={[st.questRow, { opacity: done ? 0.6 : 1 }]}
                     onPress={() => toggleScheduleTask(task.id)}
                     style={[st.questRow, { opacity: task.completed ? 0.6 : 1, borderColor: task.completed ? 'transparent' : theme.primary + '40' }]}
                   >
@@ -327,7 +261,6 @@ export default function HomeScreen() {
                       </View>
                     </View>
                     <View style={st.actionGroup}>
-                      <Text style={st.questRewardText}>+{BASELINE_HABIT_XP} XP</Text>
                       <Text style={st.questRewardText}>+{task.xp} XP</Text>
                       <LinearGradient
                         colors={task.completed ? ['#374151', '#1F2937'] : ['#65A30D', '#4D7C0F']}
@@ -396,7 +329,6 @@ export default function HomeScreen() {
 }
 
 const st = StyleSheet.create({
-  // Top Line Log
   topLine: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -415,8 +347,6 @@ const st = StyleSheet.create({
     color: 'rgba(255,255,255,0.7)',
     marginTop: 2,
   },
-
-  // Centered Hero
   heroCenterBlock: {
     alignItems: 'center',
     marginTop: 20,
@@ -464,18 +394,14 @@ const st = StyleSheet.create({
     color: '#FFF',
     letterSpacing: 0.5,
   },
-
-  // Glassmorphic Base
   glassCard: {
-    backgroundColor: 'rgba(15, 22, 18, 0.55)', // Deep dark glassy look
+    backgroundColor: 'rgba(15, 22, 18, 0.55)',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
     borderRadius: 24,
     padding: 16,
     shadowColor: '#000', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.5, shadowRadius: 16,
   },
-
-  // Daily Energy HUD
   hudWrapper: {
     paddingHorizontal: 20,
   },
@@ -487,7 +413,7 @@ const st = StyleSheet.create({
   energyLightningBox: {
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#FDE047', shadowOpacity: 0.6, shadowRadius: 8, shadowOffset: {width: 0, height: 0},
+    shadowColor: '#FDE047', shadowOpacity: 0.6, shadowRadius: 8, shadowOffset: { width: 0, height: 0 },
   },
   energyIcon: {
     fontSize: 34,
@@ -536,8 +462,6 @@ const st = StyleSheet.create({
     fontSize: 13,
     marginTop: 16,
   },
-
-  // Quests
   questsWrapper: {
     paddingHorizontal: 20,
     marginTop: 32,
@@ -554,7 +478,7 @@ const st = StyleSheet.create({
     alignItems: 'center',
     padding: 12,
     paddingHorizontal: 16,
-    backgroundColor: 'rgba(15, 22, 18, 0.5)', // Match dark glassy look
+    backgroundColor: 'rgba(15, 22, 18, 0.5)',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.06)',
     borderRadius: 18,

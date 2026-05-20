@@ -1,4 +1,3 @@
-import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
 import React, { createContext, useContext, useState, ReactNode, useEffect, useCallback } from 'react';
 import { useAuth } from './AuthContext';
 import { useNotifications } from './NotificationContext';
@@ -45,9 +44,7 @@ export const ScheduleProvider: React.FC<{ children: ReactNode }> = ({ children }
   const activeHabits = user?.habits ?? [];
 
   const persistDailyProgress = async (nextTasks: Task[], nextHabitCompletion: Record<string, boolean>) => {
-    if (!user?.id) {
-      return;
-    }
+    if (!user?.id) return;
 
     const dateKey = getLocalDateKey();
     const percent = calculateDayProgressPercent(activeHabits, nextHabitCompletion, nextTasks);
@@ -65,13 +62,7 @@ export const ScheduleProvider: React.FC<{ children: ReactNode }> = ({ children }
       await fetch(`${API_BASE_URL}/api/auth/daily-progress`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id: user.id,
-          date: dateKey,
-          percent,
-          completedItems,
-          totalItems,
-        }),
+        body: JSON.stringify({ id: user.id, date: dateKey, percent, completedItems, totalItems }),
       });
     } catch (error) {
       console.error('Failed to save daily progress:', error);
@@ -96,11 +87,7 @@ export const ScheduleProvider: React.FC<{ children: ReactNode }> = ({ children }
           `${API_BASE_URL}/api/auth/daily-progress/${user.id}?year=${year}&month=${month}`,
         );
         const data = await response.json();
-
-        if (!response.ok) {
-          throw new Error(data.error || 'Failed to load daily progress');
-        }
-
+        if (!response.ok) throw new Error(data.error || 'Failed to load daily progress');
         setDailyCompletionHistory(data.history || {});
       } catch (error) {
         console.error('Failed to load daily progress:', error);
@@ -112,7 +99,6 @@ export const ScheduleProvider: React.FC<{ children: ReactNode }> = ({ children }
     void loadMonthProgress();
   }, [user?.id]);
 
-  /** Unified sync helper */
   const syncWithBackend = useCallback(async (currentTasks: Task[]) => {
     if (!user) return;
     try {
@@ -126,20 +112,17 @@ export const ScheduleProvider: React.FC<{ children: ReactNode }> = ({ children }
     }
   }, [user]);
 
-  /** Auto-restore on login/mount */
   useEffect(() => {
     if (user) {
       const today = new Date().toISOString().split('T')[0];
       fetch(`${API_BASE_URL}/api/plans/today?userId=${user.id}&date=${today}`)
         .then(res => res.json())
         .then(data => {
-          if (data.exists && data.tasks) {
-            setTasksState(data.tasks);
-          }
+          if (data.exists && data.tasks) setTasksState(data.tasks);
         })
         .catch(err => console.warn('[ScheduleContext] Restore failed:', err));
     } else {
-      setTasksState([]); // Clear on logout
+      setTasksState([]);
     }
   }, [user]);
 
@@ -148,24 +131,24 @@ export const ScheduleProvider: React.FC<{ children: ReactNode }> = ({ children }
     if (timeSlot) {
       reminderId = await schedulePreTaskReminder(text, timeSlot);
       triggerInAppAlert(
-        "You're building something remarkable", 
-        `${text} — Scheduled for ${timeSlot}`, 
+        "You're building something remarkable",
+        `${text} — Scheduled for ${timeSlot}`,
         'info',
         {
           isInteractive: true,
           primaryAction: { label: 'Done', onPress: () => console.log('Done pressed') },
-          secondaryAction: { label: 'Remind Later', onPress: () => console.log('Remind Later pressed') }
+          secondaryAction: { label: 'Remind Later', onPress: () => console.log('Remind Later pressed') },
         }
       );
     } else {
       triggerInAppAlert(
-        "You're building something remarkable", 
-        `${text} — 1 hour of creation.`, 
+        "You're building something remarkable",
+        `${text} — 1 hour of creation.`,
         'info',
         {
           isInteractive: true,
           primaryAction: { label: 'Done', onPress: () => console.log('Done pressed') },
-          secondaryAction: { label: 'Remind Later', onPress: () => console.log('Remind Later pressed') }
+          secondaryAction: { label: 'Remind Later', onPress: () => console.log('Remind Later pressed') },
         }
       );
     }
@@ -181,12 +164,9 @@ export const ScheduleProvider: React.FC<{ children: ReactNode }> = ({ children }
       notificationId: reminderId || undefined,
       category: 'task',
     };
-    setTasksState((prev) => {
-      const nextTasks = [...prev, newTask];
-      void persistDailyProgress(nextTasks, habitCompletion);
-      return nextTasks;
     setTasksState(prev => {
       const next = [...prev, newTask];
+      void persistDailyProgress(next, habitCompletion);
       syncWithBackend(next);
       return next;
     });
@@ -212,26 +192,18 @@ export const ScheduleProvider: React.FC<{ children: ReactNode }> = ({ children }
       notificationId: reminderId || undefined,
       category: 'task',
     };
-    setTasksState((prev) => {
-      const nextTasks = [...prev, newTask];
-      void persistDailyProgress(nextTasks, habitCompletion);
-      return nextTasks;
+    setTasksState(prev => {
+      const next = [...prev, newTask];
+      void persistDailyProgress(next, habitCompletion);
+      return next;
     });
   };
 
   const toggleHabit = (id: string) => {
-    setHabitCompletion((prev) => {
-      const nextCompletion = {
-        ...prev,
-        [id]: !prev[id],
-      };
-
+    setHabitCompletion(prev => {
+      const nextCompletion = { ...prev, [id]: !prev[id] };
       void persistDailyProgress(tasks, nextCompletion);
       return nextCompletion;
-    setTasksState(prev => {
-      const next = [...prev, newTask];
-      syncWithBackend(next);
-      return next;
     });
   };
 
@@ -252,7 +224,6 @@ export const ScheduleProvider: React.FC<{ children: ReactNode }> = ({ children }
         return task;
       });
 
-      // Persist change
       syncWithBackend(newTasks);
 
       if (xpDelta !== 0 && user) {
@@ -268,7 +239,6 @@ export const ScheduleProvider: React.FC<{ children: ReactNode }> = ({ children }
           const newLevel = LEVELS[newLevelIndex];
           const title = getLevelUpTitle(newLevel);
           const message = getLevelUpMessage(newLevel);
-
           triggerInAppAlert(title, message, 'success');
           sendImmediateNotification(title, message);
         }
@@ -285,7 +255,7 @@ export const ScheduleProvider: React.FC<{ children: ReactNode }> = ({ children }
       if (isNowCompleted) {
         triggerInAppAlert('Hurray you completed this task...', `proceed to next one: ${toggledText}`, 'success');
         sendImmediateNotification(
-          "Hurray! 🚀", 
+          "Hurray! 🚀",
           `You completed this task: ${toggledText}... proceed to next one...`
         );
       }
@@ -302,12 +272,9 @@ export const ScheduleProvider: React.FC<{ children: ReactNode }> = ({ children }
 
   const mergeTasks = (incomingTasks: Task[]) => {
     setTasksState(prev => {
-      // 1. Map existing manual tasks by text for easy lookup
       const existingManual = prev.filter(t => !t.id?.startsWith('ai_'));
       const existingMap = new Map(existingManual.map(t => [t.text.toLowerCase().trim(), t]));
 
-      // 2. Identify the AI's proposed versions of tasks
-      // The backend now forces manual tasks into incomingTasks, so we trust it
       const finalTasks: Task[] = [];
       const handledTexts = new Set<string>();
 
@@ -316,22 +283,17 @@ export const ScheduleProvider: React.FC<{ children: ReactNode }> = ({ children }
         const existingDefault = existingMap.get(lowerText);
 
         if (existingDefault) {
-          // If the AI echoed an existing task, merge them:
-          // Keep the AI's timing/metadata but preserve the user's completion status & id
           finalTasks.push({
             ...incoming,
-            id: existingDefault.id, // Keep original nn_ or b_ id
-            completed: existingDefault.completed, // Keep completion status
+            id: existingDefault.id,
+            completed: existingDefault.completed,
           });
         } else {
-          // It's a brand new AI suggestion
           finalTasks.push(incoming);
         }
         handledTexts.add(lowerText);
       });
 
-      // 3. IMPORTANT: Re-inject any manual tasks that the AI RARELY might have missed
-      // (Safety net for the backend safety net)
       existingManual.forEach(em => {
         if (!handledTexts.has(em.text.toLowerCase().trim())) {
           finalTasks.push(em);
@@ -348,10 +310,7 @@ export const ScheduleProvider: React.FC<{ children: ReactNode }> = ({ children }
       const response = await fetch(`${API_BASE_URL}/api/scheduler/optimize`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          tasks,
-          userId: 'test_user_123' // In a real app, get this from AuthContext
-        }),
+        body: JSON.stringify({ tasks, userId: 'test_user_123' }),
       });
       const data = await response.json();
       return data.advice || "Plan optimized! Keep going.";
@@ -372,10 +331,10 @@ export const ScheduleProvider: React.FC<{ children: ReactNode }> = ({ children }
         toggleHabit,
         toggleTask,
         setTasks,
+        mergeTasks,
         optimizePlan,
       }}
     >
-    <ScheduleContext.Provider value={{ tasks, addNonNegotiable, addBonus, toggleTask, setTasks, mergeTasks, optimizePlan }}>
       {children}
     </ScheduleContext.Provider>
   );
